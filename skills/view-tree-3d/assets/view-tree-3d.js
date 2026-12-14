@@ -121,7 +121,7 @@
       if (!test) throw new TypeError(message)
     }
     const validBox = (f) =>
-      Array.isArray(f) && f.length === 4 && f.every(Number.isFinite) && f[2] > 0 && f[3] > 0
+      Array.isArray(f) && f.length === 4 && [...f].every(Number.isFinite) && f[2] > 0 && f[3] > 0
     const rows = new Map()
     function visit(item, parent, d) {
       need(item && typeof item === 'object', 'Each node must be an object')
