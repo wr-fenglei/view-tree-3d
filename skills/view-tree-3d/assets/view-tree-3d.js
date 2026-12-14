@@ -704,14 +704,12 @@
       clearTimeout(pendingSave)
       host.dispatchEvent(new CustomEvent('view-tree-change', { detail: snapshot(), bubbles: true }))
     }
-    // Rebuild only localized labels and faces. Camera and visibility belong to the instance.
     function localize() {
       const next = languageOf(host)
       if (lang === next) return
       const initial = !lang
       lang = next
       ui = strings[lang]
-      for (const [key, row] of rows) visibility.set(key, localizedRow(row, lang))
       for (const panel of root.querySelectorAll('.ri-header,.ri-split')) panel.lang = lang
       const languageLabel = el('language').querySelector('span')
       languageLabel.textContent = ui.language
@@ -726,7 +724,8 @@
       el('hint').textContent = ui.hint
       if (!initial) {
         lastTap = null
-        if (host.clientWidth) tree()
+        if (host.clientWidth) resize()
+        else scheduleResize()
         save()
       }
     }
@@ -1486,16 +1485,22 @@
     }
     for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'])
       pad.addEventListener(kind, finishDrag)
-    let lastWidth, resizeFrame
+    let lastWidth, renderedLang, resizeFrame
     function resize() {
-      if (lastWidth === host.clientWidth || !host.clientWidth) return
-      lastWidth = host.clientWidth
+      const width = host.clientWidth
+      if (!width || (lastWidth === width && renderedLang === lang)) return
+      if (renderedLang !== lang) {
+        for (const [key, row] of rows) visibility.set(key, localizedRow(row, lang))
+        renderedLang = lang
+      }
+      lastWidth = width
       tree()
     }
-    const observer = new ResizeObserver(() => {
+    function scheduleResize() {
       cancelAnimationFrame(resizeFrame)
       resizeFrame = requestAnimationFrame(resize)
-    })
+    }
+    const observer = new ResizeObserver(scheduleResize)
     observer.observe(host)
     resize()
     return {
