@@ -1,4 +1,3 @@
-// Run with Node 18+ without a build step or browser. Every issue has a stable rule and token path.
 const fs = require('node:fs')
 const path = require('node:path')
 const asset = 'skills/view-tree-3d/assets/view-tree-3d.js'
@@ -17,8 +16,18 @@ function contrast(a, b) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-function lintDesign({ ui = {}, frameworks = {}, faces = {}, bridges = {}, groupInset, shadow = {}, stroke = {} }) {
-  const issues = []
+function invalidGroups(design) {
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+  const issue = token => ({ rule: 'tokens/shape', token, message: 'Provide an object for this design group.' })
+  if (!isRecord(design)) return [issue('design')]
+  const groups = ['ui', 'frameworks', 'faces', 'bridges', 'shadow', 'stroke']
+  return groups.filter(key => !isRecord(design[key])).map(issue)
+}
+
+function lintDesign(design) {
+  const issues = invalidGroups(design)
+  if (issues.length) return issues
+  const { ui, frameworks, faces, bridges, groupInset, shadow, stroke } = design
   const check = (ok, rule, token, message) => {
     if (!ok) issues.push({ rule, token, message })
     return ok

@@ -22,31 +22,47 @@ test('lint accepts paired extensions and checks new surfaces, kinds and both the
   assert(lintDesign(next).some((i) => i.rule === 'theme/pair' && i.token === 'frameworks.SwiftUI.surfaces.sheet'))
 })
 
+for (const token of ['ui', 'frameworks', 'faces', 'bridges', 'shadow', 'stroke']) {
+  test('lint reports the exact path of an invalid ' + token + ' group', () => {
+    for (const value of [null, [], 42, undefined]) {
+      const issues = lintDesign({ ...design, [token]: value })
+      assert.deepEqual(issues.map(i => [i.rule, i.token]), [['tokens/shape', token]])
+      assert.match(issues[0].message, /object/i)
+    }
+  })
+}
+
+test('lint reports malformed design roots and all invalid groups together', () => {
+  assert.deepEqual(lintDesign(null).map(i => i.token), ['design'])
+  const issues = lintDesign({ ...design, ui: null, stroke: null })
+  assert.deepEqual(issues.map(i => i.token), ['ui', 'stroke'])
+})
+
 test('lint identifies regressions by rule and token path', () => {
-  for (const [rule, key, value] of [
-    ['framework/tint', 'frameworks.SwiftUI.surfaces.inset.0', '#ffffff'],
-    ['surface/quiet', 'frameworks.AppKit.surfaces.layout.0', '#2865d6'],
-    ['surface/levels', 'frameworks.SwiftUI.surfaces.content.0', '#fff9f4'],
-    ['surface/hierarchy', 'frameworks.AppKit.surfaces.inset.1', '#19202a'],
-    ['text/contrast', 'ui.ink.1', '#191919'],
+  for (const [rule, key, value, token = key] of [
+    ['framework/tint', 'frameworks.SwiftUI.surfaces.inset.0', '#ffffff', 'frameworks.SwiftUI.surfaces.inset.light'],
+    ['surface/quiet', 'frameworks.AppKit.surfaces.layout.0', '#2865d6', 'frameworks.AppKit.surfaces.layout.light'],
+    ['surface/levels', 'frameworks.SwiftUI.surfaces.content.0', '#fff9f4', 'frameworks.SwiftUI.surfaces.content.light'],
+    ['surface/hierarchy', 'frameworks.AppKit.surfaces.inset.1', '#19202a', 'frameworks.AppKit.surfaces.inset.dark'],
+    ['text/contrast', 'ui.ink.1', '#191919', 'ui.paper.dark'],
     ['depth/boundary', 'frameworks.SwiftUI.boundary', 0.5],
     ['depth/step', 'faces.panel.step', NaN],
     ['surface/role', 'faces.paper.surface', null],
     ['surface/role', 'faces.image.surface', 'layout'],
     ['tokens/unknown', 'faces.panel.fill', '#fefefe'],
     ['shadow/group', 'shadow.soft.groupOpacity', 0.02],
-    ['shadow/soft', 'shadow.haze.opacity', 0.8],
-    ['trail/outline', 'stroke.selected.fill', 'layout'],
-    ['trail/violet', 'ui.trail.0', '#fa8838'],
-    ['trail/order', 'stroke.parent.opacity', 0.32],
-    ['trail/halo', 'stroke.halo.1.1', 0.8],
+    ['shadow/soft', 'shadow.haze.opacity', 0.8, 'shadow.haze'],
+    ['trail/outline', 'stroke.selected.fill', 'layout', 'stroke.selected'],
+    ['trail/violet', 'ui.trail.0', '#fa8838', 'ui.trail.light'],
+    ['trail/order', 'stroke.parent.opacity', 0.32, 'stroke'],
+    ['trail/halo', 'stroke.halo.1.1', 0.8, 'stroke.halo'],
   ]) {
     const copy = structuredClone(design)
     const keys = key.split('.')
     const field = keys.pop()
     keys.reduce((obj, name) => obj[name], copy)[field] = value
     const issues = lintDesign(copy)
-    assert(issues.some((i) => i.rule === rule && i.token), key + ' should trigger ' + rule)
+    assert(issues.some((i) => i.rule === rule && i.token === token), key + ' should trigger ' + rule + ' at ' + token)
   }
   for (const raw of ['#fff', 'rgb(1 2 3)', 'oklch(88% 0.1 23)']) {
     const [issue] = lintSource(source + '\nconst bypass = "' + raw + '"')
