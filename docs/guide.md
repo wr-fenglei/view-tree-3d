@@ -74,20 +74,48 @@ ln -s "$PWD/skills/view-tree-3d" "$skills_dir/view-tree-3d"
 
 组件按直接父子关系区分框架。同一框架内紧排，进入另一框架时增加留白和柔影。示例中的三段依次是 AppKit、SwiftUI 和 AppKit。层间距滑块调整基准距离，所有窗口坐标保持原值。
 
-详见[设计规则与扩展示例](../DESIGN.md#中文)。在 [组件](../skills/view-tree-3d/assets/view-tree-3d.js) 的 `design` 中维护颜色、材质、步长、圆角、阴影和选中轮廓。运行 `npm run lint` 会检查实际使用的设计值，违规时输出规则名、字段路径和修复提示。
+详见[设计规则与扩展示例](../DESIGN.md#中文)。在 [src/design.mjs](../src/design.mjs) 中维护颜色、材质、步长、圆角、阴影和选中轮廓。运行 `npm run lint:design` 会检查实际使用的设计值，违规时输出规则名、字段路径和修复提示。
+
+## 开发与代码规范
+
+开发推荐使用 Node.js 22.13+ 的 22.x 版本，首次运行 `npm ci` 安装锁定的依赖。组件源码从 [src/index.mjs](../src/index.mjs) 开始。修改 `src/` 后运行 `npm run build`，将生成的 [view-tree-3d.js](../skills/view-tree-3d/assets/view-tree-3d.js) 和源码一起提交。使用组件和离线导出时仍无需安装依赖。
+
+运行 `npm run lint` 会依次检查代码、设计规则和发布文件。可单独运行 `npm run lint:code` 或 `npm run lint:bundle`。发布文件由 Rollup 生成，跳过源码行数检查，改由构建脚本逐字节核对，检查时不会覆盖文件。
+
+[ESLint 规则](../eslint.config.mjs) 适用于手写的 JS、MJS 和 CJS，包括示例、脚本、测试和 Skill。空行和纯注释行不计入行数，立即执行函数也要检查。
+
+| 指标 | 上限 |
+| --- | ---: |
+| 单文件代码行数 | 300 |
+| 单函数代码行数 | 60 |
+| 单函数圈复杂度 | 12 |
+| 控制结构嵌套深度 | 4 |
+| 函数参数个数 | 5 |
+
+同时检查未定义、未使用的变量、不可达代码、动态执行代码等问题。警告也会导致检查失败，无法通过行内注释关闭规则。调整上限时同步更新[边界测试](../test/code-lint.test.cjs)。
 
 ## 测试
 
-Node.js 18+ 无需安装依赖即可运行设计检查、模型测试和离线导出测试。
+安装开发依赖后，运行全部 lint、规则边界测试、模型测试和离线导出测试。
 
 ```sh
 npm run check
 ```
 
-交互回归测试使用 Node.js 20+ 和 Playwright WebKit。GitHub Actions 会在推送和拉取请求时运行两组检查。
+交互回归测试使用 Playwright WebKit。GitHub Actions 会在推送和拉取请求时运行两组检查。
 
 ```sh
-npm ci
 npx playwright install webkit
 npm run test:browser
 ```
+
+### 验证用户操作并留存证据
+
+安装上述依赖后，可使用仓库内的 [verify-view-tree-3d](../.agents/skills/verify-view-tree-3d/SKILL.md)。先检查本地示例是否可用，再按[功能地图](../.agents/skills/verify-view-tree-3d/features/README.md)操作页面和导出的文件。
+
+```sh
+npm run verify -- doctor
+npm run verify -- all
+```
+
+也可以把 `all` 换成 `selection`、`visibility`、`camera`、`language` 或 `export`。每次验证在 `test-results/verify-view-tree-3d/` 下生成独立目录。打开其中的 `README.md` 可逐步查看截图和无障碍快照。浏览器关闭后，事件、文件校验值和 Playwright 轨迹仍会保留。真实触控板手势需另行验证。

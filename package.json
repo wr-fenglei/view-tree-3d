@@ -2,12 +2,21 @@
   "name": "view-tree-3d",
   "private": true,
   "scripts": {
-    "lint": "node scripts/lint-design.cjs",
+    "build": "node scripts/build.mjs",
+    "lint:code": "eslint . --max-warnings 0",
+    "lint:design": "node scripts/lint-design.cjs",
+    "lint:bundle": "node scripts/build.mjs --check",
+    "lint": "npm run lint:code && npm run lint:design && npm run lint:bundle",
     "test": "node --test test/*.test.cjs",
     "check": "npm run lint && npm test",
-    "test:browser": "node test/browser.cjs"
+    "test:browser": "node test/browser.cjs",
+    "verify": "node .agents/skills/verify-view-tree-3d/scripts/verify.cjs"
   },
   "devDependencies": {
-    "playwright": "1.62.1"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "playwright": "1.62.1",
+    "rollup": "4.71.0"
   }
 }

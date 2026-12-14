@@ -1,15 +1,16 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
-const { runInNewContext } = require('node:vm')
+const { createContext, runInContext } = require('node:vm')
 const { lintDesign, lintSource } = require('../scripts/lint-design.cjs')
-const component = require.resolve('../skills/view-tree-3d/assets/view-tree-3d.js')
-const { design, normalize } = require(component)
-const source = readFileSync(component, 'utf8')
+const { design, normalize } = require('../skills/view-tree-3d/assets/view-tree-3d.js')
+const source = readFileSync(require.resolve('../src/model.mjs'), 'utf8')
 
 test('the shipped tokens and component satisfy design lint', () => {
   assert.deepEqual(lintDesign(design), [])
   assert.deepEqual(lintSource(source), [])
+  const tokens = readFileSync(require.resolve('../src/design.mjs'), 'utf8')
+  assert.deepEqual(lintSource(tokens, 'src/design.mjs'), [])
 })
 
 test('lint accepts paired extensions and checks new surfaces, kinds and both themes', () => {
@@ -73,10 +74,14 @@ test('lint identifies regressions by rule and token path', () => {
 
 test('the approved three groups survive arbitrary renaming, nil branches and selection', () => {
   const el = {}
-  runInNewContext(readFileSync(require.resolve('../examples/reader.js'), 'utf8'), {
+  const context = createContext({
     btoa,
     document: { querySelector: () => el },
   })
+  for (const file of ['../examples/landscape.js', '../examples/reader.js']) {
+    const filename = require.resolve(file)
+    runInContext(readFileSync(filename, 'utf8'), context, { filename })
+  }
   const sample = structuredClone(el.data)
   const ids = new Map()
   function rename(n) {
