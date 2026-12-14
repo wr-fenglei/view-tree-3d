@@ -1,0 +1,70 @@
+# View Tree 3D
+
+一个可直接嵌入网页的 AppKit 与 SwiftUI 三维源码树组件。左侧显示声明和嵌入关系，右侧按窗口坐标绘制分层视图。原生 Web Component，运行时无需构建、外部库或网络。
+
+直接打开 [index.html](index.html) 即可查看 [图片预览窗口示例](examples/reader.js)。示例默认选中 NSImageView，层间距为 93 pt，缩放为 73%。示例展示固定状态下的源码关系，布局数据由调用方提供。组件不会连接运行中的 macOS 应用。
+
+## 操作
+
+| 操作 | 效果 |
+| --- | --- |
+| 单击树节点或画布组件 | 更新说明并沿直接父级高亮到根节点，保持当前相机与组件底色 |
+| 点击眼睛 | 隐藏或显示整个子树，保留后代单独设置的隐藏状态 |
+| 拖动 / 双击 | 旋转视图 / 正视并放大目标 |
+| 双指平移 / 捏合 | 移动焦点 / 围绕手势位置缩放 |
+| Shift 拖动或中键拖动 / Ctrl 滚轮 | 用鼠标平移 / 缩放 |
+| 分层、正视或斜视、层间距、− / ＋ | 切换分层，调整角度、层间距和倍率 |
+
+## 在网页中复用
+
+只需复制 [view-tree-3d.js](skills/view-tree-3d/assets/view-tree-3d.js) 并加载一次。每个实例使用独立的 Shadow DOM。重新赋值 `.data` 会载入一棵新树并重置相机。用 `.state` 读取当前状态，或监听 `view-tree-change` 事件获取 `event.detail`。
+
+```html
+<view-tree-3d id="inspector"></view-tree-3d>
+<script src="./skills/view-tree-3d/assets/view-tree-3d.js"></script>
+<script>
+  document.getElementById('inspector').data = {
+    selected: 'title', zoom: 50, gap: 60,
+    root: {
+      id: 'host', name: 'NSHostingView', framework: 'AppKit',
+      kind: 'paper', frame: [0, 0, 480, 300],
+      children: [{
+        id: 'title', name: 'Text', framework: 'SwiftUI', kind: 'label',
+        frame: [16, 16, 100, 22], text: '预览标题', detail: '左侧和顶部各留 16 pt。'
+      }]
+    }
+  }
+</script>
+```
+
+所有 frame 都以窗口左上角为原点，单位为 pt。完整的数据约定和可直接运行的 JSON 见 [SKILL.md](skills/view-tree-3d/SKILL.md)。已有 JSON 时，可用 Node.js 18+ 导出单个离线页面。
+
+```sh
+node skills/view-tree-3d/scripts/render.mjs tree.json view-tree.html
+```
+
+## 给 Agent 使用
+
+[skills/view-tree-3d](skills/view-tree-3d) 是自包含的 Skill。将这个目录装入支持 Agent Skills 的客户端即可。使用 Codex 时，可在仓库根目录运行以下命令建立软链接，仓库更新后无需复制组件。
+
+```sh
+skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
+mkdir -p "$skills_dir"
+ln -s "$PWD/skills/view-tree-3d" "$skills_dir/view-tree-3d"
+```
+
+在新会话中可直接请求「用 $view-tree-3d 把这段 Swift 代码绘制成分层视图树，默认选中图片视图，并标明估算的布局」。
+
+## 测试
+
+```sh
+node --test test/model.test.cjs
+```
+
+交互回归测试使用 Playwright WebKit，可按需安装测试依赖。
+
+```sh
+npm install --no-save --no-package-lock playwright
+npx playwright install webkit
+node test/browser.cjs
+```

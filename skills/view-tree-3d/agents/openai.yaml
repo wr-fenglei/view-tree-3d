@@ -1,0 +1,4 @@
+interface:
+  display_name: "View Tree 3D"
+  short_description: "把 AppKit 和 SwiftUI 的混合视图层级绘制成可交互的三维源码树"
+  default_prompt: "请用 $view-tree-3d 将这段 AppKit 和 SwiftUI 代码绘制成可旋转的分层视图树。"
