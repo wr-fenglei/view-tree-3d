@@ -45,7 +45,7 @@ function inspector(page) {
   const clickBlank = () => pad.click({ position: { x: 16, y: 12 } })
   const overview = async () => {
     assert.equal((await state()).selected, null)
-    assert.equal(await query('[data-trail], [data-glow], [aria-current=true]').count(), 0)
+    assert.equal(await query('[data-trail], [data-glow], .ri-keyline, [aria-current=true]').count(), 0)
     assert.equal(await query('[data-branch]:visible').count(), 0)
   }
   return {
@@ -69,38 +69,53 @@ async function checkInitialScene({ query, state, layer, composition }) {
   return original
 }
 
-async function checkThemes({ page, query }) {
+async function checkThemes({ page, query, tree, layer }) {
   const inspectSurfaces = () => query('g[data-pick] [data-surface]').evaluateAll((rects) => {
     const ctx = document.createElement('canvas').getContext('2d')
     return Object.fromEntries(
       rects.map((rect) => {
-        ctx.clearRect(0, 0, 1, 1)
         ctx.fillStyle = getComputedStyle(rect).fill
-        ctx.fillRect(0, 0, 1, 1)
-        return [rect.closest('g[data-pick]').dataset.pick, [...ctx.getImageData(0, 0, 1, 1).data]]
+        return [rect.closest('g[data-pick]').dataset.pick, ctx.fillStyle]
       }),
     )
   })
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     const surfaces = await inspectSurfaces()
-    for (const id of ['host', 'scroll', 'clip', 'root', 'v', 'trim', 'bridge']) {
-      const [r, g, b] = surfaces[id]
-      const appKit = ['host', 'scroll', 'clip'].includes(id)
-      assert(appKit ? r < g && g < b : r > g && g > b, id + ' has the wrong framework tint')
-      assert(colorScheme === 'light' ? Math.min(r, g, b) > 210 : Math.max(r, g, b) < 80)
-    }
+    const dark = colorScheme === 'dark'
+    assert.deepEqual(surfaces, dark ? {
+      win: '#22304d', host: '#35476a', scroll: '#3a5983', clip: '#2c3a55',
+      root: '#307976', v: '#23494d', h: '#23494d', trim: '#59a999', bridge: '#8bc5b4',
+    } : {
+      win: '#ffffff', host: '#f3f8fd', scroll: '#e9eff6', clip: '#f4f8fe',
+      root: '#fff2e6', v: '#fff9f4', h: '#fff9f4', trim: '#ffecdb', bridge: '#fff6ed',
+    })
     const strokes = await query('g[data-trail] > rect.ri-face:last-child').evaluateAll((rects) =>
       rects.map((rect) => getComputedStyle(rect).stroke),
     )
     assert.equal(strokes.length, 9)
+    assert.equal(strokes[0], dark ? 'rgb(255, 219, 120)' : 'rgb(161, 124, 240)')
     assert.equal(new Set(strokes).size, 1, 'All selected-path outlines share the same color')
     assert.equal(strokes[0], await query('path[data-branch=img]').evaluate((p) => getComputedStyle(p).stroke))
+    await tree('bridge').click()
+    const backing = await layer('bridge').locator('.ri-keyline').evaluate((line) => [
+      getComputedStyle(line).stroke, getComputedStyle(line).fill, getComputedStyle(line).pointerEvents,
+      getComputedStyle(line.nextElementSibling).stroke,
+      line.getAttribute('stroke-opacity') === line.nextElementSibling.getAttribute('stroke-opacity'),
+    ])
+    assert.deepEqual(backing, [dark ? 'rgb(25, 25, 25)' : 'rgba(0, 0, 0, 0)', 'none', 'none', strokes[0], true])
+    assert.equal(await query('g[data-pick=bridge] ~ g[data-pick=scroll]').count(), 1)
+    assert.equal(await layer('scroll').locator('.ri-keyline').count(), 0)
+    assert.deepEqual(await inspectSurfaces(), surfaces)
+    await tree('img').click()
   }
-  const groups = await query('g[data-pick] [filter="url(#ri-haze)"]').evaluateAll((rects) =>
-    rects.map((rect) => rect.closest('g[data-pick]').dataset.pick),
+  const groups = await query('g[data-pick] [data-shadow=haze]').evaluateAll((shadows) =>
+    shadows.map((g) => g.closest('g[data-pick]').dataset.pick),
   )
   assert.deepEqual(groups, ['win', 'root', 'scroll'])
+  assert.equal(await query('#ri-stack [filter]').count(), 0)
+  const stops = await query('#ri-stack defs stop').evaluateAll((all) => all.map(s => getComputedStyle(s).stopColor))
+  assert(stops.length && !stops.includes('rgb(0, 0, 0)'), 'Each gradient must return to its daylight color')
 }
 
 async function checkTranslations({ query, language, tree, layer, state, eye, composition }, original) {
@@ -238,6 +253,24 @@ async function checkHiddenLanguage({ host, state, tree, eye, layer }) {
   await eye('sx').click()
 }
 
+async function checkClassicScripts(browser, failures) {
+  const { standalone } = await import('../skills/view-tree-3d/scripts/standalone.mjs')
+  const page = await browser.newPage()
+  page.on('pageerror', error => failures.push(error.message))
+  await page.setContent('<view-tree-3d></view-tree-3d><view-tree-3d></view-tree-3d>')
+  await page.evaluate(() => {
+    window.module = {}
+    for (const [i, host] of document.querySelectorAll('view-tree-3d').entries())
+      host.data = { root: { id: 'item' + i, name: 'View', framework: 'AppKit', frame: [0, 0, 300, 200] } }
+  })
+  const content = await standalone()
+  await page.addScriptTag({ content })
+  await page.addScriptTag({ content })
+  const selections = await page.locator('view-tree-3d').evaluateAll(hosts => hosts.map(host => host.state.selected))
+  assert.deepEqual(selections, ['item0', 'item1'])
+  await page.close()
+}
+
 async function run() {
   const browser = await webkit.launch()
   try {
@@ -255,6 +288,7 @@ async function run() {
     await checkPinch(app)
     await checkSideView(app)
     await checkEnglishLocale(browser, failures)
+    await checkClassicScripts(browser, failures)
     assert.deepEqual(failures, [])
     console.log('Offline WebKit interaction tests passed.')
   } finally {

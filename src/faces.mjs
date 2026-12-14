@@ -1,20 +1,8 @@
 import { design } from './design.mjs'
 import { edge, hair, label, line, rect, svg, theme } from './dom.mjs'
+import { drawShadow } from './shadows.mjs'
 
 // Drawing a face never depends on selection. All coordinates are in window points.
-function drawShadow(wire, row, type, color) {
-  const [x, y, w, h] = row.frame
-  const spec = design.shadow[type]
-  const s = spec.spread
-  const box = [x + spec.x - s, y + spec.y - s, w + 2 * s, h + 2 * s]
-  rect(wire, box, {
-    fill: theme(color), rx: row.layer.radius + s,
-    opacity: row.layer.groupStart ? spec.groupOpacity ?? spec.opacity : spec.opacity,
-    filter: 'url(#ri-' + type + ')',
-    'pointer-events': 'none',
-  })
-}
-
 function drawSurface(g, wire, row) {
   const { layer, kind, framework, frame } = row
   const colors = design.frameworks[framework]
@@ -34,6 +22,7 @@ function faceText(g, [x, y], str, width, unit) {
   const natural = text.getComputedTextLength() || unit * str.length
   const scale = Math.min(13 / unit, width / natural)
   text.setAttribute('transform', `translate(${x} ${y}) scale(${scale} ${scale})`)
+  return text
 }
 
 function drawWindow(g, { frame, layer, text }, unit) {
@@ -63,7 +52,8 @@ function drawControl(g, row, unit) {
   }
   const str = row.text || row.name
   const width = Math.min(Math.max(1, w - (button ? 16 : 0)), str.length * Math.min(h * 0.85, 13))
-  faceText(g, [x + w / 2, y + h / 2], str, width, unit)
+  const text = faceText(g, [x + w / 2, y + h / 2], str, width, unit)
+  if (!button) text.classList.add('ri-label')
 }
 
 export function paintFace(g, wire, row, unit) {

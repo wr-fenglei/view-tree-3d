@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { parseArgs } from 'node:util'
 import component from '../assets/view-tree-3d.js'
+import { standalone } from './standalone.mjs'
 
 const usage = `node render.mjs tree.json output.html [--lang zh|en] [--fragment] [--force]
   --lang      初始语言，默认为中文 / Initial language (default Chinese)
@@ -28,7 +29,7 @@ async function run() {
   if (!/\.html$/i.test(output) || input === output) throw Error('Choose a separate .html output file.')
   const data = JSON.parse(await readFile(input, 'utf8'))
   component.normalize(data)
-  const source = await readFile(new URL('../assets/view-tree-3d.js', import.meta.url), 'utf8')
+  const source = await standalone()
   // Keep user-supplied text out of the HTML parser and the JavaScript source.
   const safe = JSON.stringify(data).replaceAll('<', '\\u003c')
   const id = 'vt-' + randomUUID()

@@ -10,6 +10,8 @@
     "test": "node --test test/*.test.cjs",
     "check": "npm run lint && npm test",
     "test:browser": "node test/browser.cjs",
+    "bench:rotation": "node test/rotation-benchmark.cjs",
+    "bench:navigation": "node test/navigation-benchmark.cjs",
     "verify": "node .agents/skills/verify-view-tree-3d/scripts/verify.cjs"
   },
   "devDependencies": {

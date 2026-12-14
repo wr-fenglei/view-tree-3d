@@ -4,8 +4,7 @@ import globals from 'globals'
 const lines = { skipBlankLines: true, skipComments: true }
 
 export default [
-  // The self-contained distribution is compared byte-for-byte to a fresh build by npm run lint.
-  { ignores: ['skills/view-tree-3d/assets/view-tree-3d.js', 'test-results/**'] },
+  { ignores: ['test-results/**'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,mjs,cjs}'],
@@ -36,8 +35,8 @@ export default [
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['src/index.mjs'],
-    languageOptions: { globals: { module: 'readonly' } },
+    files: ['skills/view-tree-3d/assets/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.browser, module: 'readonly' } },
   },
   {
     files: ['scripts/**/*.mjs', 'skills/**/scripts/**/*.mjs'],

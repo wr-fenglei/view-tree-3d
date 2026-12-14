@@ -5,6 +5,7 @@ import { renderOutline, updateSelection } from './outline.mjs'
 import { bindToolbar, revealDetail, stopTween } from './camera.mjs'
 import { bindGestures } from './gestures.mjs'
 import { buildScene } from './scene.mjs'
+import { paintView, stageView } from './projection.mjs'
 
 // One controller owns a single mounted inspector, including its camera and transient input state.
 export class Controller {
@@ -52,13 +53,29 @@ export class Controller {
   }
 
   save() {
-    clearTimeout(this.pendingSave)
+    this.cancelNavigation()
+    paintView(this)
     this.host.dispatchEvent(new CustomEvent('view-tree-change', { detail: this.snapshot(), bubbles: true }))
   }
 
-  scheduleSave() {
+  // Trackpad scrolling has no end event. Emit the final state after momentum stops.
+  navigate(offset) {
+    stageView(this, offset)
+    if (this.navigationFrame == null) {
+      this.navigationFrame = requestAnimationFrame(() => {
+        this.navigationFrame = null
+        paintView(this)
+      })
+    }
     clearTimeout(this.pendingSave)
     this.pendingSave = setTimeout(() => this.save(), 180)
+  }
+
+  cancelNavigation() {
+    clearTimeout(this.pendingSave)
+    this.pendingSave = null
+    if (this.navigationFrame != null) cancelAnimationFrame(this.navigationFrame)
+    this.navigationFrame = null
   }
 
   localize() {
@@ -136,10 +153,10 @@ export class Controller {
   }
 
   destroy() {
+    this.cancelNavigation()
     this.observer.disconnect()
     this.unbindGestures()
     stopTween(this)
     cancelAnimationFrame(this.resizeFrame)
-    clearTimeout(this.pendingSave)
   }
 }

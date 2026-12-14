@@ -39,8 +39,19 @@ function reporter() {
   return { issues, check, fields, pair }
 }
 
+function checkTrail(check, colors) {
+  const trail = colors.get('trail')
+  if (!trail) return
+  const [[r, g, b], [red, green, blue]] = trail
+  check(b > r && r > g && b - g >= 40, 'trail/violet', 'ui.trail.light', 'Use violet for light selection.')
+  check(red > green && green - blue >= 55, 'trail/gold', 'ui.trail.dark', 'Use warm gold for dark selection.')
+  const paper = colors.get('paper')?.[1]
+  if (paper) check(contrast(trail[1], paper) >= 7, 'trail/contrast', 'ui.trail.dark',
+    'Keep the night outline distinct from its keyline and sidebar background.')
+}
+
 function checkUI({ check, pair }, ui) {
-  const required = ['ink', 'paper', 'trail', 'muted', 'titleBar', 'button', 'shadow']
+  const required = ['ink', 'paper', 'trail', 'muted', 'titleBar', 'button', 'shadow', 'label', 'line']
   const colors = new Map()
   for (const key of new Set([...required, ...Object.keys(ui)]))
     colors.set(key, pair(ui[key], 'ui.' + key))
@@ -50,9 +61,16 @@ function checkUI({ check, pair }, ui) {
   }
   for (const key of ['paper', 'titleBar', 'button'])
     colors.get(key)?.forEach((rgb, i) => readable(rgb, i, 'ui.' + key + '.' + themes[i]))
-  colors.get('trail')?.forEach(([r, g, b], i) =>
-    check(b > r && r > g && b - g >= 40, 'trail/violet', 'ui.trail.' + themes[i], 'Keep one violet selection color.'))
-  return readable
+  checkTrail(check, colors)
+  return (rgb, i, token) => {
+    const label = colors.get('label')?.[i]
+    const paper = colors.get('paper')?.[i]
+    if (!label || !paper) return
+    // Floating labels get a paper-colored stroke at night, including over light jade.
+    const backed = i === 1 && contrast(paper, rgb) >= 4.5 && contrast(label, paper) >= 4.5
+    check(contrast(label, rgb) >= 4.5 || backed, 'text/contrast', token,
+      'Labels need 4.5:1 contrast against the surface or a contrasting keyline.')
+  }
 }
 
 function checkRecipes({ check, fields }, { faces, groupInset }, bridges, roles) {
@@ -79,27 +97,46 @@ function checkRecipes({ check, fields }, { faces, groupInset }, bridges, roles) 
   return Math.max(...innerSteps)
 }
 
+function tinted(fw, [r, g, b], i) {
+  if (fw === 'AppKit') return r < g && g < b
+  if (i === 0) return r > g && g > b
+  return Math.min(g, b) - r >= 25 && Math.abs(g - b) <= 22
+}
+
+function quiet(fw, rgb, i, role) {
+  const range = Math.max(...rgb) - Math.min(...rgb)
+  const level = luminance(rgb)
+  if (i === 0) {
+    const neutral = fw === 'AppKit' && role === 'shell' && range === 0
+    return (neutral || between(range, 6, 36)) && level >= 0.82
+  }
+  const jade = fw === 'SwiftUI' && ['inset', 'content'].includes(role)
+  const limit = fw === 'AppKit' ? 0.11 : 0.18
+  return between(range, 20, 84) && between(level, 0.015, jade ? 0.50 : limit)
+}
+
 function checkFramework({ check, fields, pair }, fw, spec, { roles, maxStep, readable }) {
   const prefix = 'frameworks.' + fw + '.'
   fields(spec, ['marker', 'haze', 'boundary', 'surfaces'], 'frameworks.' + fw)
-  const cool = fw === 'AppKit'
-  const tint = ([r, g, b], key) => check(cool ? r < g && g < b : r > g && g > b,
-    'framework/tint', key, cool ? 'Use a cool AppKit tint.' : 'Use a warm SwiftUI tint, including paper and clip.')
+  const tint = (rgb, i, key) => check(tinted(fw, rgb, i), 'framework/tint', key,
+    'Use blue for AppKit, warm SwiftUI in daylight and teal SwiftUI at night.')
   check(between(spec.boundary, 2 * maxStep, 3), 'depth/boundary', prefix + 'boundary',
     'Framework boundaries must be at least twice the largest internal step and at most 3 units.')
-  for (const key of ['marker', 'haze'])
-    pair(spec[key], prefix + key)?.forEach((rgb, i) => tint(rgb, prefix + key + '.' + themes[i]))
+  pair(spec.marker, prefix + 'marker')?.forEach((rgb, i) => tint(rgb, i, prefix + 'marker.' + themes[i]))
+  const haze = pair(spec.haze, prefix + 'haze')
+  if (haze) {
+    tint(haze[0], 0, prefix + 'haze.light')
+    check(haze[1].every(c => c === 0), 'shadow/night', prefix + 'haze.dark', 'Use black group shadows at night.')
+  }
   const levels = [new Map(), new Map()]
   for (const role of roles) {
     const token = prefix + 'surfaces.' + role
     pair(spec.surfaces?.[role], token)?.forEach((rgb, i) => {
       const key = token + '.' + themes[i]
-      const range = Math.max(...rgb) - Math.min(...rgb)
-      const neutralShell = cool && role === 'shell' && range === 0
-      if (!neutralShell) tint(rgb, key)
+      const neutralShell = i === 0 && fw === 'AppKit' && role === 'shell' && new Set(rgb).size === 1
+      if (!neutralShell) tint(rgb, i, key)
       const level = luminance(rgb)
-      check((neutralShell || between(range, 6, 36)) && (i ? level <= 0.075 : level >= 0.82),
-        'surface/quiet', key, 'Keep surfaces near paper, with a gentle, visible tint.')
+      check(quiet(fw, rgb, i, role), 'surface/quiet', key, 'Keep bright night tones for SwiftUI insets and content.')
       check(![...levels[i].values()].includes(level), 'surface/levels', key, 'Keep surface roles distinct.')
       levels[i].set(role, level)
       readable(rgb, i, key)

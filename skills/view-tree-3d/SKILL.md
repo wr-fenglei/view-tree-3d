@@ -79,10 +79,10 @@ Set `SKILL_DIR` to the directory containing this file and `WORK_DIR` to the task
 node "$SKILL_DIR/scripts/render.mjs" "$WORK_DIR/tree.json" "$WORK_DIR/view-tree.html"
 ```
 
-默认生成中文的离线独立页面。用户希望以英文打开时加 `--lang en`。右上角可随时切换语言。若目标支持包含脚本的内嵌 HTML 片段，加 `--fragment` 并按宿主的展示方式交付。覆盖已确认可替换的生成物时加 `--force`。嵌入现有网页时加载一次 `assets/view-tree-3d.js`，给 `<view-tree-3d>` 元素的 `.data` 属性赋上面的对象。设置组件的 `.lang` 可切换语言。
+默认生成中文的离线独立页面。用户希望以英文打开时加 `--lang en`。右上角可随时切换语言。若目标支持包含脚本的内嵌 HTML 片段，加 `--fragment` 并按宿主的展示方式交付。覆盖已确认可替换的生成物时加 `--force`。嵌入现有网页时复制整个 `assets/` 目录（含 `parts/`），只需加载一次 `assets/view-tree-3d.js`，给 `<view-tree-3d>` 元素的 `.data` 属性赋上面的对象。设置组件的 `.lang` 可切换语言。 读取 `.state` 前先等待 `customElements.whenDefined('view-tree-3d')`。单 JS 文件可用 `node scripts/standalone.mjs` 输出。
 
 检查生成页面中选中节点、祖先链和主要边界。若首次打开裁掉关键视图，适当减小初始 `zoom` 或 `gap`。验证点选只更新轮廓，隐藏父节点后整棵子树消失。双指捏合缩放或平移后，单击画布空白应清除高亮，并保持当前缩放和画面位置。向用户给出可用的交互结果并说明布局中仍需核实的部分。
 
-The offline page opens in Chinese by default. Use `--lang en` when the user requests English. The language switch is in the upper right. Use `--fragment` for a host supporting inline HTML and scripts, and `--force` only for an intended overwrite. To embed, load `assets/view-tree-3d.js` once and assign the model to the `<view-tree-3d>` element's `.data` property. Change `.lang` to switch languages.
+The offline page opens in Chinese by default. Use `--lang en` when the user requests English. The language switch is in the upper right. Use `--fragment` for a host supporting inline HTML and scripts, and `--force` only for an intended overwrite. To embed, copy all of `assets/` including `parts/`, load `assets/view-tree-3d.js` once and assign the model to the `<view-tree-3d>` element's `.data` property. Change `.lang` to switch languages. Wait for `customElements.whenDefined('view-tree-3d')` before reading `.state`. Run `node scripts/standalone.mjs` to print a single classic script.
 
 Check the selected path and main boundaries. Reduce `zoom` or `gap` if key views are cropped. Confirm that hiding a parent hides the subtree. After pinching to zoom or panning with two fingers, click empty canvas space and verify that the highlights disappear while the camera stays fixed. Deliver the interactive result and call out any estimated geometry.

@@ -44,7 +44,11 @@ A pass requires exit 0, `passed` and `closed` true, empty `external` and `errors
 
 ## Cleanup
 
-The helper stops tracing, closes its own context and WebKit in `finally` even on failure, then verifies artifacts after shutdown. Every export uses a new evidence directory. No daemon or scratch profile needs manual deletion. Preserve evidence from failed runs as well. Never terminate other browsers by name.
+The helper stops tracing and closes its own context and WebKit in `finally`, even on failure. It checks artifacts after shutdown. Never terminate other browsers by name.
+
+所有验证模式合计保留最近完成的一次结果，包含失败记录。需要对照时，请在下次验证前把上一份复制到结果目录之外。`doctor` 不创建或清理结果。
+
+After writing a final report, the helper keeps the most recently completed run across all modes, including failures. It skips unfinished runs, links and folders containing unrelated files. Copy any baseline you need outside the results folder before running another verification. `doctor` leaves evidence untouched.
 
 ## Helpers
 

@@ -13,21 +13,22 @@ function localPoint(pad, e) {
   }
 }
 
-function pinchState(pointers) {
+function pinchState(pointers, rect) {
   const [a, b] = pointers.values()
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) }
+  return {
+    x: (a.x + b.x - rect.width) / 2 - rect.left,
+    y: (a.y + b.y - rect.height) / 2 - rect.top,
+    dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+  }
 }
 
-function zoomAt(state, requested, base, from, to = null) {
-  stopTween(state)
+function zoomOffset(state, requested, base, from, to = null) {
   state.lens.pct = clamp(requested, minZoom, maxZoom)
   const ratio = state.lens.pct / base.pct
   const end = to || from
-  const offset = !to && state.lens.pct <= minZoom
+  return !to && state.lens.pct <= minZoom
     ? { x: 0, y: 0 }
     : { x: end.x + (base.x - from.x) * ratio, y: end.y + (base.y - from.y) * ratio }
-  project(state, offset)
-  controls(state)
 }
 
 function isDoubleTap({ lastTap, node }, key, e, now) {
@@ -52,6 +53,7 @@ function tap(state, last, e) {
 
 class Gestures {
   pointers = new Map()
+  frame = null
   pinch = null
   grab = null
   webkitGesture = null
@@ -72,15 +74,17 @@ class Gestures {
     const dx = e.deltaX * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? W : 1)
     const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1)
     // Trackpads deliver two-finger scrolling as wheel deltas, and pinch as Ctrl+wheel.
-    if (e.ctrlKey) zoomAt(state, state.lens.pct * Math.exp(-dy * 0.01), move, localPoint(this.pad, e))
-    else project(state, { x: move.x - dx, y: move.y - dy })
-    state.scheduleSave()
+    const offset = e.ctrlKey
+      ? zoomOffset(state, move.pct * Math.exp(-dy * 0.01), move, localPoint(this.pad, e))
+      : { x: move.x - dx, y: move.y - dy }
+    state.navigate(offset)
   }
 
   gestureStart(e) {
     e.preventDefault()
     if (this.pointers.size >= 2 || !this.state.scene) return
     stopTween(this.state)
+    this.state.lastTap = null
     this.webkitGesture = { point: localPoint(this.pad, e), move: this.state.scene.move }
   }
 
@@ -88,8 +92,7 @@ class Gestures {
     e.preventDefault()
     if (!this.webkitGesture || this.pinch || !Number.isFinite(e.scale)) return
     const { point, move } = this.webkitGesture
-    zoomAt(this.state, move.pct * e.scale, move, point)
-    this.state.scheduleSave()
+    this.state.navigate(zoomOffset(this.state, move.pct * e.scale, move, point))
   }
 
   gestureEnd(e) {
@@ -100,24 +103,28 @@ class Gestures {
   }
 
   updateTouchPair() {
-    if (!this.pinch || this.pointers.size !== 2) return
-    this.pinch.frame = 0
-    const current = pinchState(this.pointers)
-    const { start, move } = this.pinch
+    const { start, move, rect } = this.pinch
+    const current = pinchState(this.pointers, rect)
     // Sample both contacts together so parallel swipes don't briefly zoom between events.
     const parallel = Math.abs(current.dist - start.dist) < Math.max(3, start.dist * 0.025)
     const ratio = parallel ? 1 : current.dist / start.dist
-    zoomAt(this.state, move.pct * ratio, move, start, current)
+    project(this.state, zoomOffset(this.state, move.pct * ratio, move, start, current))
   }
 
   pointerDown(e) {
     const { state, pointers, pad } = this
     if (!state.scene || (e.button !== 0 && e.button !== 1) || pointers.size >= 2) return
     stopTween(state)
+    // Finish the first contact's pending motion before taking the pinch baseline.
+    if (this.frame !== null) {
+      this.cancelFrame()
+      this.drawDrag()
+    }
     pad.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId, localPoint(pad, e))
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointers.size === 2) {
-      this.pinch = { start: pinchState(pointers), move: state.scene.move, frame: 0 }
+      const rect = pad.getBoundingClientRect()
+      this.pinch = { start: pinchState(pointers, rect), move: state.scene.move, rect }
       this.webkitGesture = null
       this.grab = null
       state.lastTap = null
@@ -138,59 +145,77 @@ class Gestures {
   }
 
   pointerMove(e) {
-    const { state, pointers, pad, grab, pinch } = this
-    if (!pointers.has(e.pointerId)) return
-    pointers.set(e.pointerId, localPoint(pad, e))
-    if (pinch && pointers.size === 2) {
-      if (!pinch.frame) pinch.frame = requestAnimationFrame(() => this.updateTouchPair())
-      return
+    const { grab, pinch } = this
+    const point = this.pointers.get(e.pointerId)
+    if (!point) return
+    point.x = e.clientX
+    point.y = e.clientY
+    if (!pinch && !grab) return
+    if (grab && !grab.drag) {
+      if (Math.hypot(point.x - grab.x, point.y - grab.y) < 3) return
+      grab.drag = true
+      this.state.lastTap = null
+      this.pad.classList.add('ri-drag')
     }
-    if (!grab || grab.id !== e.pointerId) return
-    const dx = e.clientX - grab.x
-    const dy = e.clientY - grab.y
-    if (!grab.drag && Math.hypot(dx, dy) < 3) return
-    grab.drag = true
-    state.lastTap = null
-    pad.classList.add('ri-drag')
+    if (this.frame === null) this.frame = requestAnimationFrame(this.renderFrame)
+  }
+
+  renderFrame = () => {
+    this.frame = null
+    this.drawDrag()
+  }
+
+  cancelFrame() {
+    if (this.frame !== null) cancelAnimationFrame(this.frame)
+    this.frame = null
+  }
+
+  drawDrag(final = false) {
+    if (this.pinch) return this.updateTouchPair()
+    const { state, grab } = this
+    const point = this.pointers.get(grab.id)
+    // Absolute deltas keep coalescing independent of the input device's sampling rate.
+    const dx = point.x - grab.x
+    const dy = point.y - grab.y
     if (grab.pan) {
       project(state, { x: grab.move.x + dx, y: grab.move.y + dy })
       return
     }
-    const sensitivity = 240 / Math.max(300, pad.clientWidth)
+    const sensitivity = 240 / Math.max(300, state.scene.W)
+    const wasFlat = !state.camera.yaw && !state.camera.pitch
     state.camera.yaw = wrapped(grab.pose.yaw + dx * sensitivity)
     state.camera.pitch = clamp(grab.pose.pitch - dy * sensitivity, -90, 90)
-    controls(state)
+    if (final) roundAngles(state)
+    if (wasFlat !== (!state.camera.yaw && !state.camera.pitch)) controls(state)
     project(state)
   }
 
   finishDrag(e) {
-    const { pointers, pad, state } = this
+    const { pointers, pad, state, grab, pinch } = this
     if (!pointers.has(e.pointerId)) return
-    if (this.pinch?.frame) {
-      cancelAnimationFrame(this.pinch.frame)
-      this.updateTouchPair()
+    const dragging = pinch || grab?.drag
+    this.cancelFrame()
+    pad.classList.remove('ri-drag')
+    if (dragging) {
+      // Cancellation and capture loss may report placeholder coordinates.
+      if (e.type === 'pointerup') pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      this.drawDrag(true)
     }
     pointers.delete(e.pointerId)
-    if (pad.hasPointerCapture(e.pointerId)) pad.releasePointerCapture(e.pointerId)
-    if (this.pinch) {
-      this.pinch = null
-      this.grab = null
-      pad.classList.remove('ri-drag')
-      state.save()
-      return
-    }
-    const last = this.grab
-    if (!last || last.id !== e.pointerId) return
+    this.pinch = null
     this.grab = null
-    pad.classList.remove('ri-drag')
-    if (last.drag) {
-      if (!last.pan) roundAngles(state)
-      controls(state)
-      project(state)
-      state.save()
-    } else if (e.type === 'pointerup') {
-      tap(state, last, e)
+    if (pad.hasPointerCapture(e.pointerId)) pad.releasePointerCapture(e.pointerId)
+    if (dragging) state.save()
+    else if (grab && e.type === 'pointerup') tap(state, grab, e)
+  }
+
+  dispose() {
+    this.cancelFrame()
+    this.pad.classList.remove('ri-drag')
+    for (const id of this.pointers.keys()) {
+      if (this.pad.hasPointerCapture(id)) this.pad.releasePointerCapture(id)
     }
+    this.pointers.clear()
   }
 }
 
@@ -208,6 +233,6 @@ export function bindGestures(state) {
   for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(kind, gestures.finishDrag)
   return () => {
     controller.abort()
-    if (gestures.pinch?.frame) cancelAnimationFrame(gestures.pinch.frame)
+    gestures.dispose()
   }
 }

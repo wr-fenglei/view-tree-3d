@@ -15,3 +15,5 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps webkit
       - run: npm run test:browser
+      - run: npm run bench:rotation
+      - run: npm run bench:navigation

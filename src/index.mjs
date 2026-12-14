@@ -2,8 +2,7 @@ import { design } from './design.mjs'
 import { normalize } from './model.mjs'
 import { Controller } from './controller.mjs'
 
-// The same classic script can be required by the standalone Node renderer.
-if (typeof module !== 'undefined' && module.exports) module.exports = { normalize, design }
+export { normalize, design }
 
 const tagName = 'view-tree-3d'
 if (typeof customElements !== 'undefined' && !customElements.get(tagName)) {
@@ -17,6 +16,11 @@ if (typeof customElements !== 'undefined' && !customElements.get(tagName)) {
     constructor() {
       super()
       this.attachShadow({ mode: 'open' })
+      // The host may receive data while the classic scripts are still loading.
+      if (Object.hasOwn(this, 'data')) {
+        this.#model = normalize(this.data)
+        delete this.data
+      }
     }
     set data(value) {
       this.#model = normalize(value)

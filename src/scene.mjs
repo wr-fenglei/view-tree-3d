@@ -12,13 +12,7 @@ function canvas(parent, width, height, description) {
     'aria-label': description,
     class: 'ri-fig tabular-nums',
   })
-  const defs = svg(out, 'defs')
-  for (const type of ['soft', 'haze']) {
-    const filter = svg(defs, 'filter', {
-      id: 'ri-' + type, x: '-50%', y: '-50%', width: '200%', height: '200%',
-    })
-    svg(filter, 'feGaussianBlur', { stdDeviation: design.shadow[type].blur })
-  }
+  svg(out, 'defs')
   return out
 }
 
@@ -50,12 +44,18 @@ function drawPlane(assembly, row, kind, unit) {
   const glow = kind ? halo(g, row) : null
   const wire = group(g)
   paintFace(g, wire, row, unit)
+  // Back the trail locally, so a bright face or image cannot wash out its outline.
+  const keyline = kind ? rect(g, box, {
+    class: 'ri-keyline', stroke: 'var(--keyline)', rx: layer.radius,
+    'stroke-width': stroke.width + 1.6, 'vector-effect': 'non-scaling-stroke',
+    'pointer-events': 'none', 'aria-hidden': 'true',
+  }) : null
   const shape = rect(g, box, { stroke: color, rx: layer.radius, class: 'ri-face', 'stroke-width': stroke.width })
   const onEdge = line(assembly, [0, 0, 0, 0], {
     stroke: color, 'stroke-width': stroke.edge,
     'data-pick': k, 'stroke-opacity': kind ? strength : 1,
   })
-  return { g, wire, shape, k, box, d: layer.depth, onEdge, glow, strength, selected: kind === 'selected' }
+  return { g, wire, shape, k, box, d: layer.depth, onEdge, glow, keyline, strength, selected: kind === 'selected' }
 }
 
 export function buildScene(state, lineage) {

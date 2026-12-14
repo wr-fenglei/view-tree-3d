@@ -8,17 +8,33 @@ const { spawnSync } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 const { webkit } = require('playwright')
 const uiJourneys = require('./ui-journeys.cjs')
+const { evidenceRoot, retainLatest } = require('./retention.cjs')
 
 const root = path.resolve(__dirname, '../../../..')
 const file = (name) => path.join(root, name)
 const digest = (name) => createHash('sha256').update(fs.readFileSync(name)).digest('hex')
+function distributionDigest() {
+  const assets = file('skills/view-tree-3d/assets')
+  const entry = 'view-tree-3d.js'
+  const { parts } = require(path.join(assets, entry))
+  const hash = createHash('sha256')
+  for (const name of [entry, ...parts]) hash.update(fs.readFileSync(path.join(assets, name)))
+  return hash.digest('hex')
+}
 const journeys = { ...uiJourneys, export: exportsJourney }
 const mode = process.argv[2] ?? 'all'
 const report = { mode, steps: [], commands: [], external: [], errors: [], passed: false }
 let dir
 
 function save() {
-  if (dir) fs.writeFileSync(path.join(dir, 'evidence.json'), JSON.stringify(report, null, 2) + '\n')
+  if (!dir) return
+  fs.writeFileSync(path.join(dir, 'evidence.json'), JSON.stringify(report, null, 2) + '\n')
+  if (!report.passed && !report.failure) return
+  try {
+    retainLatest(root)
+  } catch (err) {
+    console.warn('Could not clean up old verification evidence:', err.message)
+  }
 }
 
 // Serialized into the page by Playwright. Only read browser state here.
@@ -219,8 +235,7 @@ function finishReport() {
 async function run() {
   assert(['doctor', 'all', ...Object.keys(journeys)].includes(mode), 'Use doctor, all, ' + Object.keys(journeys).join(', '))
   if (mode !== 'doctor') {
-    const parent = file('test-results/verify-view-tree-3d')
-    fs.mkdirSync(parent, { recursive: true })
+    const parent = evidenceRoot(root)
     dir = fs.mkdtempSync(path.join(parent, mode + '-' + Date.now() + '-'))
     console.log('EVIDENCE', dir)
   }
@@ -231,7 +246,7 @@ async function run() {
     const ref = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
     report.build = {
       revision: ref.stdout?.trim(), node: process.version, playwright: pkg.version, webkit: browser.version(),
-      component: digest(file('skills/view-tree-3d/assets/view-tree-3d.js')),
+      component: distributionDigest(),
     }
     console.log(report.build)
     const context = await browser.newContext({
@@ -251,7 +266,8 @@ async function run() {
 }
 
 run().catch((err) => {
-  report.failure = err.stack
+  report.passed = false
+  report.failure = err.stack || String(err)
   save()
   console.error(report.current ?? mode, err)
   process.exitCode = 1

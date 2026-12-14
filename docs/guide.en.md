@@ -26,7 +26,9 @@ Each node's `name`, `role`, `detail`, `badge`, `source` and `text` accept plain 
 
 ## Embed the component
 
-Load [view-tree-3d.js](../skills/view-tree-3d/assets/view-tree-3d.js) once. Each instance has its own shadow root. Assigning `.data` loads a new tree and resets the camera. Read `.state` or listen for `view-tree-change` and inspect `event.detail`.
+Copy the full [assets/](../skills/view-tree-3d/assets/) directory with its `parts/` folder. Load `view-tree-3d.js` once. Modules download in parallel and run in dependency order. You can assign `.data` immediately. Wait for `await customElements.whenDefined('view-tree-3d')` before reading `.state`. Each instance has its own shadow root. Reassigning `.data` resets the camera. The `view-tree-change` event provides the latest state in `event.detail`.
+
+For a single classic script, run `node skills/view-tree-3d/scripts/standalone.mjs > /tmp/view-tree-3d.js` from the repository root. Offline pages and fragments already include all modules inline.
 
 Omit `selected` to select the root. Set it to `null` to open the overview. Clearing the selection sets both `.state.selected` and the event's `selected` field to `null`.
 
@@ -78,11 +80,11 @@ See the [design rules and extension guide](../DESIGN.md#english). Edit [src/desi
 
 ## Development and code quality
 
-For development, use Node.js 22.x (22.13 or later) and run `npm ci` once. The component entry point is [src/index.mjs](../src/index.mjs). After editing `src/`, run `npm run build` and commit the generated [view-tree-3d.js](../skills/view-tree-3d/assets/view-tree-3d.js) with the source. Embedding and offline export still need no additional packages.
+Use Node.js 22.x (22.13 or later) and run `npm ci` once. Maintain the component in [src/](../src/). `npm run build` uses Rollup to generate the Skill loader and `assets/parts/` from [src/index.mjs](../src/index.mjs). Commit them alongside the source. The example and offline renderer share these modules. Installing just the Skill requires no checkout or npm dependencies.
 
-Run `npm run lint` to check the code, design and distribution in sequence. Run `npm run lint:code` or `npm run lint:bundle` to check them separately. The generated Rollup bundle is exempt from source limits. The build script compares it byte for byte against a fresh build without overwriting it.
+`npm run lint` checks code, design and distribution in sequence. `npm run lint:code` applies the same ESLint rules to the loader and all distributed modules. `npm run lint:bundle` checks the file list and contents against a fresh build in memory.
 
-The [ESLint rules](../eslint.config.mjs) apply to handwritten JS, MJS and CJS files, including examples, scripts, tests and skills. Line counts exclude blank and comment-only lines. Immediately invoked functions are checked too.
+The [ESLint rules](../eslint.config.mjs) apply to all JS, MJS and CJS files, including examples, scripts, tests and skills. Line counts exclude blank and comment-only lines. Immediately invoked functions are checked too.
 
 | Metric | Limit |
 | --- | ---: |
@@ -102,11 +104,13 @@ After installing the development dependencies, run all lint checks, rule boundar
 npm run check
 ```
 
-Interaction tests use Playwright WebKit. GitHub Actions runs both suites on pushes and pull requests.
+Interaction tests use Playwright WebKit. Both benchmarks report the median and p95 of 60 animation frame callback intervals in dark mode at device scale factor 2. `bench:rotation` checks rotation and soft shadows during a drag. `bench:navigation` simulates pan, Safari pinch and Ctrl + wheel at 73%, 200% and 350% zoom. It checks input coalescing and reports the longest interval over 18 frames after release. Timings are for comparison only. Test a physical trackpad separately.
 
 ```sh
 npx playwright install webkit
 npm run test:browser
+npm run bench:rotation
+npm run bench:navigation
 ```
 
 ### Verify user journeys and retain evidence
@@ -118,4 +122,4 @@ npm run verify -- doctor
 npm run verify -- all
 ```
 
-Replace `all` with `selection`, `visibility`, `camera`, `language` or `export` for a focused run. Each drive creates a unique folder under `test-results/verify-view-tree-3d/`. Its `README.md` links each action to a screenshot and accessibility snapshot. Events, file hashes and the Playwright trace survive browser cleanup. Physical trackpad gestures require a separate check.
+Replace `all` with `selection`, `visibility`, `camera`, `language` or `export` for a focused run. Across these modes, `test-results/verify-view-tree-3d/` retains only the most recently completed run, including a failure. `doctor` leaves results untouched. The local `README.md` indexes screenshots and accessibility snapshots. Git ignores this directory. Copy evidence elsewhere before the next run if you need to keep it. Physical trackpad gestures require a separate check.

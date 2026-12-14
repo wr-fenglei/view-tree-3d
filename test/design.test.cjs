@@ -17,7 +17,7 @@ test('lint accepts paired extensions and checks new surfaces, kinds and both the
   const next = structuredClone(design)
   next.faces.sheet = { surface: 'sheet', step: 0.55, radius: 4 }
   next.frameworks.AppKit.surfaces.sheet = ['#eef5fe', '#192433']
-  next.frameworks.SwiftUI.surfaces.sheet = ['#fff4ec', '#39291e']
+  next.frameworks.SwiftUI.surfaces.sheet = ['#fff4ec', '#264b48']
   assert.deepEqual(lintDesign(next), [])
   delete next.frameworks.SwiftUI.surfaces.sheet
   assert(lintDesign(next).some((i) => i.rule === 'theme/pair' && i.token === 'frameworks.SwiftUI.surfaces.sheet'))
@@ -42,10 +42,14 @@ test('lint reports malformed design roots and all invalid groups together', () =
 test('lint identifies regressions by rule and token path', () => {
   for (const [rule, key, value, token = key] of [
     ['framework/tint', 'frameworks.SwiftUI.surfaces.inset.0', '#ffffff', 'frameworks.SwiftUI.surfaces.inset.light'],
+    ['framework/tint', 'frameworks.SwiftUI.surfaces.inset.1', '#3c2d22', 'frameworks.SwiftUI.surfaces.inset.dark'],
+    ['surface/quiet', 'frameworks.SwiftUI.surfaces.content.1', '#b0f8ef', 'frameworks.SwiftUI.surfaces.content.dark'],
+    ['shadow/night', 'frameworks.AppKit.haze.1', '#40608a', 'frameworks.AppKit.haze.dark'],
     ['surface/quiet', 'frameworks.AppKit.surfaces.layout.0', '#2865d6', 'frameworks.AppKit.surfaces.layout.light'],
     ['surface/levels', 'frameworks.SwiftUI.surfaces.content.0', '#fff9f4', 'frameworks.SwiftUI.surfaces.content.light'],
     ['surface/hierarchy', 'frameworks.AppKit.surfaces.inset.1', '#19202a', 'frameworks.AppKit.surfaces.inset.dark'],
     ['text/contrast', 'ui.ink.1', '#191919', 'ui.paper.dark'],
+    ['text/contrast', 'ui.label.1', '#666666', 'frameworks.SwiftUI.surfaces.content.dark'],
     ['depth/boundary', 'frameworks.SwiftUI.boundary', 0.5],
     ['depth/step', 'faces.panel.step', NaN],
     ['surface/role', 'faces.paper.surface', null],
@@ -55,6 +59,8 @@ test('lint identifies regressions by rule and token path', () => {
     ['shadow/soft', 'shadow.haze.opacity', 0.8, 'shadow.haze'],
     ['trail/outline', 'stroke.selected.fill', 'layout', 'stroke.selected'],
     ['trail/violet', 'ui.trail.0', '#fa8838', 'ui.trail.light'],
+    ['trail/gold', 'ui.trail.1', '#b59bf7', 'ui.trail.dark'],
+    ['trail/contrast', 'ui.trail.1', '#8f6600', 'ui.trail.dark'],
     ['trail/order', 'stroke.parent.opacity', 0.32, 'stroke'],
     ['trail/halo', 'stroke.halo.1.1', 0.8, 'stroke.halo'],
   ]) {

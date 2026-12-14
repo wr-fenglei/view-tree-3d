@@ -56,8 +56,8 @@ function animatePose(state, target, pct = null, pivot = state.lens.pivot) {
   const finish = { ...camera, ...target }
   const t0 = performance.now()
   const prev = { ...lens }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const step = (now) => {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const fraction = reduced ? 1 : clamp((now - t0) / 290, 0, 1)
     const k = 1 - (1 - fraction) ** 3
     for (const key of Object.keys(target)) camera[key] = start[key] + k * (finish[key] - start[key])

@@ -110,6 +110,7 @@ function stylePlane(plane, spacer, separation) {
   wire.setAttribute('opacity', separation)
   const light = (selected ? 1 : separation) * strength
   if (glow) glow.setAttribute('opacity', light)
+  if (plane.keyline) plane.keyline.setAttribute('stroke-opacity', light)
   const idleOpacity = spacer ? design.stroke.spacerOpacity : strength
   shape.setAttribute('stroke-opacity', glow ? light : separation * idleOpacity)
   const transparent = spacer && separation === 0
@@ -134,12 +135,23 @@ function drawEdge({ box, onEdge }, coord, z, axis) {
 }
 
 export function project(state, offset) {
-  const { scene, camera, visibility } = state
-  if (!scene) return
+  if (!state.scene) return
+  stageView(state, offset)
+  paintView(state)
+}
+
+// Clamp every input sample against the previous one, even when several arrive per frame.
+export function stageView(state, offset) {
+  const axes = basis(state.camera)
+  state.scene.pendingView = { axes, ...positionView(state, axes, offset) }
+}
+
+export function paintView({ scene, camera, visibility }) {
+  if (!scene?.pendingView) return
+  const { axes, factor, coord } = scene.pendingView
+  scene.pendingView = null
   const { gap } = camera
-  const axes = basis(camera)
   const { a, b, c, d, u, v, normal } = axes
-  const { factor, coord } = positionView(state, axes, offset)
   orderPlanes(scene, gap, normal)
   const edgeOn = Math.abs(normal) < 0.00001
   const edgeAxis = Math.abs(a) > 0.0001 ? 0 : 1
@@ -150,10 +162,15 @@ export function project(state, offset) {
     const z = plane.d * gap
     const [dx, dy] = coord(0, 0, z)
     g.setAttribute('transform', 'matrix(' + [...matrix, dx, dy].join(' ') + ')')
-    g.setAttribute('data-z', z)
-    stylePlane(plane, visibility.get(k).kind === 'spacer', separation)
-    g.style.display = edgeOn ? 'none' : ''
-    onEdge.style.display = edgeOn ? '' : 'none'
+    if (gap !== scene.gap) g.setAttribute('data-z', z)
+    if (separation !== scene.separation) stylePlane(plane, visibility.get(k).kind === 'spacer', separation)
+    if (edgeOn !== scene.edgeOn) {
+      g.style.display = edgeOn ? 'none' : ''
+      onEdge.style.display = edgeOn ? '' : 'none'
+    }
     if (edgeOn) drawEdge(plane, coord, z, edgeAxis)
   }
+  scene.gap = gap
+  scene.separation = separation
+  scene.edgeOn = edgeOn
 }

@@ -75,24 +75,24 @@ async function checkRotation({ page, pad, state, delay, query, transform }) {
 async function checkWheel({ pad, state, transform }) {
   const wheel = (withControl) =>
     pad.evaluate(
-      (el, ctrl) =>
-        el.dispatchEvent(
-          new WheelEvent('wheel', {
-            ctrlKey: ctrl,
-            deltaX: ctrl ? 0 : 12,
-            deltaY: -40,
-            bubbles: true,
-            cancelable: true,
-          }),
-        ),
+      async (el, ctrl) => {
+        for (let i = 0; i < 4; i++) {
+          el.dispatchEvent(new WheelEvent('wheel', {
+            ctrlKey: ctrl, deltaX: ctrl ? 0 : 3, deltaY: -10, bubbles: true, cancelable: true,
+          }))
+        }
+        await new Promise(requestAnimationFrame)
+      },
       withControl,
     )
-  const before = await transform('win')
+  const translation = async () => (await transform('win')).slice(7, -1).split(' ').slice(-2).map(Number)
+  const [x, y] = await translation()
   await wheel(false)
-  assert.notEqual(await transform('win'), before)
+  const [xx, yy] = await translation()
+  assert(Math.abs(xx - x + 12) < 1e-6 && Math.abs(yy - y - 40) < 1e-6, 'Keep every wheel delta')
   assert.equal((await state()).zoom, 73)
   await wheel(true)
-  assert((await state()).zoom > 73)
+  assert(Math.abs((await state()).zoom - 73 * Math.exp(0.4)) < 1e-6, 'Compound all zoom deltas')
 }
 
 async function checkZoomedScene({ eye, state, composition, language, clickBlank, overview, delay, tree, layer }) {
@@ -146,9 +146,13 @@ async function checkPinch({ host, pad, state, query, overview }) {
       const box = el.getBoundingClientRect()
       const clientX = box.left + box.width / 2
       const clientY = box.top + box.height / 2
-      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
-        el.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { clientX, clientY, scale }))
-      }
+      const send = (type, value) =>
+        el.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { clientX, clientY, scale: value }))
+      send('gesturestart', 1)
+      send('gesturechange', (1 + scale) / 2)
+      send('gesturechange', scale)
+      // A short pinch can end before WebKit delivers the next animation frame.
+      send('gestureend', scale)
     }, factor)
   await pinch(2)
   assert.equal((await state()).zoom, 200)

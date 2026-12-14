@@ -208,6 +208,10 @@ export const styles = /* CSS */ `
       0 0 7px 2px color-mix(in srgb, var(--trail) 15%, transparent);
   }
   #ri-stack {
+    --plane-line: var(--foreground, ${theme(design.ui.line)});
+    --hair: color-mix(in srgb, var(--plane-line) 22%, light-dark(var(--paper), transparent));
+    --outline: light-dark(color-mix(in srgb, var(--ink) 46%, var(--paper)), color-mix(in srgb, var(--plane-line) 44%, transparent));
+    --keyline: light-dark(transparent, ${design.ui.paper[1]});
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -233,6 +237,13 @@ export const styles = /* CSS */ `
   }
   .ri-fig text {
     fill: var(--ink);
+  }
+  .ri-fig text.ri-label {
+    fill: var(--foreground, ${theme(design.ui.label)});
+    stroke: var(--keyline);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
   }
   @container (max-width:690px) {
     .ri-split {

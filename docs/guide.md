@@ -26,7 +26,9 @@
 
 ## 在网页中复用
 
-只需复制 [view-tree-3d.js](../skills/view-tree-3d/assets/view-tree-3d.js) 并加载一次。每个实例使用独立的 Shadow DOM。重新赋值 `.data` 会载入一棵新树并重置相机。用 `.state` 读取当前状态，或监听 `view-tree-change` 事件获取 `event.detail`。
+复制整个 [assets/](../skills/view-tree-3d/assets/) 目录，保留相邻的 `parts/`，只加载一次 `view-tree-3d.js`。模块并行下载，按依赖顺序执行。可立即赋值 `.data`。读取 `.state` 前先等待 `await customElements.whenDefined('view-tree-3d')`。每个实例拥有独立的 Shadow DOM。重新赋值 `.data` 会重置相机。监听 `view-tree-change` 可通过 `event.detail` 获取最新状态。
+
+如果宿主只接受一个 JS 文件，在仓库根目录执行 `node skills/view-tree-3d/scripts/standalone.mjs > /tmp/view-tree-3d.js`，将输出作为普通脚本加载。离线页面和片段会自动内联全部模块。
 
 省略 `selected` 时默认选中根视图。设为 `null` 可直接打开无高亮的概览。取消选中后，`.state.selected` 和事件中的 `selected` 均为 `null`。
 
@@ -78,11 +80,11 @@ ln -s "$PWD/skills/view-tree-3d" "$skills_dir/view-tree-3d"
 
 ## 开发与代码规范
 
-开发推荐使用 Node.js 22.13+ 的 22.x 版本，首次运行 `npm ci` 安装锁定的依赖。组件源码从 [src/index.mjs](../src/index.mjs) 开始。修改 `src/` 后运行 `npm run build`，将生成的 [view-tree-3d.js](../skills/view-tree-3d/assets/view-tree-3d.js) 和源码一起提交。使用组件和离线导出时仍无需安装依赖。
+开发环境使用 Node.js 22.13+ 的 22.x 版本，首次运行 `npm ci`。只维护 [src/](../src/) 下的模块。`npm run build` 用 Rollup 从 [src/index.mjs](../src/index.mjs) 生成 Skill 内的入口和 `assets/parts/`，随源码一并提交。示例和离线导出共用这些模块，单独安装 Skill 无需复制仓库或安装 npm 依赖。
 
-运行 `npm run lint` 会依次检查代码、设计规则和发布文件。可单独运行 `npm run lint:code` 或 `npm run lint:bundle`。发布文件由 Rollup 生成，跳过源码行数检查，改由构建脚本逐字节核对，检查时不会覆盖文件。
+`npm run lint` 依次检查代码、设计规则和发布文件。`npm run lint:code` 对入口和每个发布模块执行同一套 ESLint 规则。`npm run lint:bundle` 在内存中重新构建，检查文件清单和每个文件的内容。
 
-[ESLint 规则](../eslint.config.mjs) 适用于手写的 JS、MJS 和 CJS，包括示例、脚本、测试和 Skill。空行和纯注释行不计入行数，立即执行函数也要检查。
+[ESLint 规则](../eslint.config.mjs) 适用于全部 JS、MJS 和 CJS，包括示例、脚本、测试和 Skill。空行和纯注释行不计入行数，立即执行函数也要检查。
 
 | 指标 | 上限 |
 | --- | ---: |
@@ -102,11 +104,13 @@ ln -s "$PWD/skills/view-tree-3d" "$skills_dir/view-tree-3d"
 npm run check
 ```
 
-交互回归测试使用 Playwright WebKit。GitHub Actions 会在推送和拉取请求时运行两组检查。
+交互回归测试使用 Playwright WebKit。两项性能测试都在双倍像素密度的暗色页面上记录 60 次动画帧回调间隔的中位数和 P95。`bench:rotation` 检查拖动时的旋转和柔影。`bench:navigation` 在 73%、200%、350% 下模拟平移、Safari 捏合和 Ctrl + 滚轮，检查连续输入能否合并到同一帧，并报告松手后 18 帧的最大间隔。耗时仅供比较，实际触控板手感需在设备上体验。
 
 ```sh
 npx playwright install webkit
 npm run test:browser
+npm run bench:rotation
+npm run bench:navigation
 ```
 
 ### 验证用户操作并留存证据
@@ -118,4 +122,4 @@ npm run verify -- doctor
 npm run verify -- all
 ```
 
-也可以把 `all` 换成 `selection`、`visibility`、`camera`、`language` 或 `export`。每次验证在 `test-results/verify-view-tree-3d/` 下生成独立目录。打开其中的 `README.md` 可逐步查看截图和无障碍快照。浏览器关闭后，事件、文件校验值和 Playwright 轨迹仍会保留。真实触控板手势需另行验证。
+也可以把 `all` 换成 `selection`、`visibility`、`camera`、`language` 或 `export`。所有模式共用 `test-results/verify-view-tree-3d/`，只保留最近完成的一次验证，失败时也会保留该次结果。`doctor` 不影响已有结果。`README.md` 索引每一步的截图和无障碍快照。结果由 Git 忽略，需长期保存的记录请在下次验证前另存。真实触控板手势需另行验证。
