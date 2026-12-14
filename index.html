@@ -21,6 +21,12 @@
   </head>
   <body>
     <main><view-tree-3d></view-tree-3d></main>
+    <script>
+      if (new URLSearchParams(location.search).get('lang') === 'en') {
+        document.documentElement.lang = 'en'
+        document.querySelector('view-tree-3d').lang = 'en'
+      }
+    </script>
     <script src="./skills/view-tree-3d/assets/view-tree-3d.js"></script>
     <script src="./examples/reader.js"></script>
   </body>

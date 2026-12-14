@@ -30,7 +30,7 @@
 1. 先复用现有角色。例如在 `design.faces` 增加 `sheet: { surface: 'inset', step: 0.52, radius: 8 }`，输入树即可使用 `kind: 'sheet'`。需要新色阶时，在两个 `frameworks.*.surfaces` 下增加同名的双色值。
 2. 特殊内容在 `paintFace` 中绘制，保留统一的底色、投影和选中轮廓。避免依赖示例的名称、ID 或层数。
 3. 运行 `npm run lint`。例如把 SwiftUI 的 `inset` 换成纯白会报告 `[framework/tint] frameworks.SwiftUI.surfaces.inset.light` 并返回非零退出码。增加新的设计字段时，同步给它写规则和[违规用例](test/design.test.cjs)。
-4. 运行 `npm run check`，再按 [README](README.md#测试) 运行 WebKit 测试。前者检查数值、参考树深度和导出，后者核对实际颜色、遮挡顺序及交互。提交和拉取请求也会执行这些检查。
+4. 运行 `npm run check`，再按 [使用指南](docs/guide.md#测试) 运行 WebKit 测试。前者检查数值、参考树深度和导出，后者核对实际颜色、遮挡顺序及交互。提交和拉取请求也会执行这些检查。
 
 ## English
 
@@ -50,4 +50,4 @@ A new group starts at the root and whenever a child switches frameworks. The Rea
 1. Reuse an existing role, for example `sheet: { surface: 'inset', step: 0.52, radius: 8 }` in `design.faces`. This registers `kind: 'sheet'`. A new role needs a light and dark hex pair under each framework's `surfaces`. Draw special content in `paintFace` independently of sample IDs and selection.
 2. Run `npm run lint`. The checks cover paired colors, cool AppKit and warm SwiftUI tints, relative luminance (light ≥ 0.82, dark ≤ 0.075), distinct inset levels, primary text contrast (≥ 4.5×), spacing, shadows and outline emphasis. Internal steps range from 0.35 to 1. Boundary steps are at least twice the largest internal step and at most 3. A source scan flags raw hex and functional CSS colors outside the tokens.
 3. A violation exits nonzero with a rule and a token path. A white SwiftUI inset triggers `[framework/tint] frameworks.SwiftUI.surfaces.inset.light`. Add a failing [fixture](test/design.test.cjs) for each new rule.
-4. Run `npm run check` and the [WebKit suite](README.en.md#tests) to check the model, exports, rendered colors and interaction. CI runs both on pushes and pull requests.
+4. Run `npm run check` and the [WebKit suite](docs/guide.en.md#tests) to check the model, exports, rendered colors and interaction. CI runs both on pushes and pull requests.
