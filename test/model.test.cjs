@@ -46,6 +46,14 @@ test('localized fields accept shared strings, translation pairs and a single fal
     assert.throws(() => normalize({ root: { ...root, name } }), /Invalid name/)
   }
 })
+for (const [field, index] of [['frame', 0], ['focus', 1]]) {
+  test(`rejects a sparse ${field} with a missing coordinate`, () => {
+    const box = child.frame.slice()
+    delete box[index]
+    const node = { ...child, [field]: box }
+    assert.throws(() => normalize({ root: { ...root, children: [node] } }), new RegExp(field + ': title'))
+  })
+}
 test('invalid frames, references and network images fail before rendering', () => {
   for (const change of [
     { id: 'host' },
