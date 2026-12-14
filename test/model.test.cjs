@@ -34,6 +34,10 @@ test('frames stay in window coordinates and nil nodes have no surface', () => {
   assert.equal(model.rows.get('optional').frame, null)
   assert.equal(model.camera.gap, 0)
 })
+test('explicit null opens the overview while an omitted selection keeps the default', () => {
+  assert.equal(normalize({ root, selected: null }).selected, null)
+  assert.equal(normalize({ root }).selected, root.id)
+})
 test('invalid frames, references and network images fail before rendering', () => {
   for (const change of [
     { id: 'host' },

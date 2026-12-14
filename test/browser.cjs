@@ -34,6 +34,8 @@ async function run() {
     const delay = () => page.waitForTimeout(90)
     assert.equal(await query('[data-tree]').count(), 18)
     assert.equal(await query('input[type=range]').count(), 1)
+    assert.equal(await query('#ri-minus,#ri-plus,#ri-scale-read').count(), 0)
+    assert(!/[%％]/.test(await query('.ri-tools').textContent()))
     assert.equal(await query('[role=tab]').count(), 0)
     assert.equal((await state()).selected, 'img')
     assert.equal((await state()).zoom, 73)
@@ -48,6 +50,23 @@ async function run() {
     const trail = await query('#ri-model g[data-trail]').evaluateAll((gs) => gs.map((g) => g.dataset.pick))
     assert.deepEqual(trail, ['win', 'host', 'root', 'v', 'trim', 'bridge', 'scroll', 'clip', 'img'])
     assert.equal(await query('#ri-model [data-glow] rect:not([fill=none])').count(), 0)
+    const pad = query('#ri-stack')
+    const clear = query('#ri-clear')
+    const reset = query('#ri-reset')
+    const overview = async () => {
+      assert.equal((await state()).selected, null)
+      assert.equal(await query('[data-trail], [data-glow], [aria-current=true]').count(), 0)
+      assert.equal(await query('[data-branch]:visible').count(), 0)
+      assert(await clear.isHidden())
+    }
+    const startBox = await pad.boundingBox()
+    await pad.click({ position: { x: 16, y: 12 } })
+    await overview()
+    assert.deepEqual(await pad.boundingBox(), startBox)
+    assert.deepEqual(await composition(), original)
+    await layer('img').locator('rect.ri-face').click()
+    assert.equal((await state()).selected, 'img')
+    assert(await clear.isVisible())
     await eye('img').click()
     await eye('bridge').click()
     assert.equal(await layer('scroll').count(), 0)
@@ -76,7 +95,7 @@ async function run() {
     await query('#ri-expand').click()
     await delay()
     assert.equal((await state()).gap, 0)
-    const pad = query('#ri-stack')
+    assert.equal(await query('#ri-expand').getAttribute('aria-pressed'), 'false')
     const box = await pad.boundingBox()
     const x = box.x + box.width / 2,
       y = box.y + box.height / 2
@@ -87,11 +106,18 @@ async function run() {
       await page.mouse.up()
     }
     const base = await transform('win')
+    await page.mouse.move(box.x + 10, box.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 30, box.y + 10, { steps: 5 })
+    await page.mouse.up()
+    assert.equal((await state()).selected, 'img')
+    assert.notEqual(await transform('win'), base)
     await drag()
     assert.notEqual(await transform('win'), base)
     await query('#ri-expand').click()
     await delay()
     assert.equal((await state()).gap, 120)
+    assert.equal(await query('#ri-expand').getAttribute('aria-pressed'), 'true')
     const scale = async () => {
       const [a, b, c, d] = (await transform('win')).slice(7, -1).split(' ').map(Number)
       const p = a * a + b * b,
@@ -102,10 +128,6 @@ async function run() {
     const prior = await scale()
     await drag()
     assert(Math.abs(prior - (await scale())) < 1e-8)
-    await query('#ri-plus').click()
-    assert.equal((await state()).zoom, 91)
-    await query('#ri-minus').click()
-    assert.equal((await state()).zoom, 73)
     const wheel = (ctrl) =>
       pad.evaluate(
         (el, ctrl) =>
@@ -126,6 +148,24 @@ async function run() {
     assert.equal((await state()).zoom, 73)
     await wheel(true)
     assert((await state()).zoom > 73)
+    await eye('h').click()
+    const zoomed = await state()
+    const projected = await composition()
+    await clear.click()
+    await overview()
+    assert.deepEqual(await state(), { ...zoomed, selected: null })
+    assert.deepEqual(await composition(), projected)
+    await reset.click()
+    await delay()
+    const restored = await state()
+    assert.equal(restored.zoom, 73)
+    assert(restored.pan.every((value) => value === 0))
+    assert.equal(restored.gap, 120)
+    assert.equal(restored.yaw, zoomed.yaw)
+    assert.equal(restored.pitch, zoomed.pitch)
+    assert.deepEqual(restored.hidden, ['h'])
+    await overview()
+    await eye('h').click()
     await tree('fit').dblclick()
     await delay()
     assert((await state()).zoom >= 200)
@@ -134,9 +174,27 @@ async function run() {
     assert.deepEqual(await composition(), detail)
     await layer('fit').locator('rect.ri-face').click()
     assert.equal((await state()).selected, 'fit')
+    await reset.click()
+    await delay()
+    assert.equal((await state()).zoom, 73)
+    assert.equal((await state()).selected, 'fit')
+    assert.equal((await state()).yaw, 0)
     await page.setViewportSize({ width: 320, height: 1200 })
     await delay()
     assert(await host.evaluate((c) => c.scrollWidth <= c.clientWidth + 1))
+    assert(await query('.ri-tools').evaluate((bar) => bar.scrollWidth <= bar.clientWidth + 1))
+    await host.evaluate((c) => {
+      c.data = {
+        root: { id: 'demo', framework: 'AppKit', name: 'View', frame: [0, 0, 400, 300] },
+        selected: null,
+      }
+    })
+    await overview()
+    await wheel(true)
+    assert((await state()).zoom > 100)
+    await reset.click()
+    await delay()
+    assert.equal((await state()).zoom, 100)
     // Exercise the degenerate side view, when planes collapse to lines.
     await host.evaluate((c) => {
       c.data = {

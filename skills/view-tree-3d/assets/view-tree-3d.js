@@ -62,8 +62,8 @@
       for (const child of children) visit(child, row, d + 1)
     }
     visit(input?.root, null, 0)
-    const selected = input.selected ?? input.root.id
-    need(rows.has(selected), 'Unknown selected id: ' + selected)
+    const selected = input.selected === undefined ? input.root.id : input.selected
+    need(selected === null || rows.has(selected), 'Unknown selected id: ' + selected)
     const camera = { ...initialPose }
     for (const [key, limit] of [
       ['yaw', 180],
@@ -121,10 +121,10 @@
         cursor: pointer;
       }
       button {
-        border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-        border-radius: 18px;
+        border: 0;
+        border-radius: 8px;
         background: transparent;
-        padding: 4px 10px;
+        padding: 0;
         white-space: nowrap;
       }
       button:enabled:hover {
@@ -140,13 +140,20 @@
         outline: 2px solid var(--trail);
         outline-offset: -1px;
       }
+      .ri-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 8px;
+        margin-bottom: 9px;
+      }
       .ri-detail {
         display: flex;
         align-content: flex-start;
         align-items: baseline;
         flex-wrap: wrap;
         gap: 4px 9px;
-        margin-bottom: 12px;
+        padding-block: 4px;
         overflow-wrap: anywhere;
       }
       .ri-strong {
@@ -183,90 +190,122 @@
       .viz-row,
       .ri-key,
       .ri-tools,
-      .form-switch,
-      .ri-magnify {
+      .ri-action,
+      .ri-field {
         display: flex;
         align-items: center;
+      }
+      .viz-row {
+        flex-wrap: wrap;
         gap: 9px;
       }
-      .viz-row,
       .ri-tools {
-        flex-wrap: wrap;
+        gap: 5px;
+        font-size: 0.9em;
+        color: color-mix(in srgb, var(--ink) 72%, var(--paper));
       }
-      .ri-tools {
-        gap: 8px 14px;
-      }
-      .form-switch {
-        cursor: pointer;
+      .ri-action {
+        justify-content: center;
+        flex: none;
+        min-height: 30px;
+        padding-inline: 8px;
         gap: 6px;
       }
-      #ri-expand {
-        appearance: none;
-        position: relative;
-        width: 33px;
-        height: 20px;
-        border-radius: 11px;
-        margin: 0;
-        background: var(--hair);
-      }
-      #ri-expand:checked {
-        background: #1682fc;
-      }
-      #ri-expand:before {
-        content: '';
-        position: absolute;
-        left: 2px;
-        top: 2px;
+      .ri-action svg {
         width: 16px;
         height: 16px;
-        background: white;
-        border-radius: 50%;
-        box-shadow: 0 1px 2px #0002;
+        color: var(--muted-text);
+        stroke: currentColor;
+        stroke-width: 1.55;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
       }
-      #ri-expand:checked:before {
-        transform: translateX(13px);
+      .ri-action:enabled:hover svg,
+      .ri-action:focus-visible svg {
+        color: inherit;
+      }
+      #ri-clear {
+        font-size: 0.9em;
+        color: var(--muted-text);
+        gap: 3px;
+      }
+      #ri-clear:disabled {
+        visibility: hidden;
+      }
+      #ri-expand[aria-pressed='true'] {
+        color: var(--ink);
+        background: color-mix(in srgb, var(--trail) 11%, var(--paper));
+      }
+      #ri-expand[aria-pressed='true']:hover {
+        background: color-mix(in srgb, var(--trail) 18%, var(--paper));
+      }
+      #ri-expand[aria-pressed='true'] svg {
+        color: color-mix(in srgb, var(--trail) 82%, var(--ink));
+      }
+      #ri-front[data-flat] .ri-square,
+      #ri-front:not([data-flat]) .ri-cube {
+        display: none;
       }
       .ri-field {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        align-items: baseline;
-        flex: 1 0 110px;
-        row-gap: 2px;
+        flex: 1;
+        min-width: 0;
+        gap: 10px;
+        padding-inline: 12px 6px;
+        white-space: nowrap;
+        position: relative;
       }
-      .ri-field input {
-        grid-column: 1/-1;
+      .ri-field::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        height: 14px;
+        border-left: 1px solid var(--hair);
+      }
+      .ri-field output {
+        font-variant-numeric: tabular-nums;
+        min-width: 3.25em;
+        text-align: end;
+      }
+      #ri-gap {
+        --fill: color-mix(in srgb, var(--trail) 74%, var(--paper));
+        --track: color-mix(in srgb, var(--ink) 10%, var(--paper));
+        --bar: linear-gradient(to right, var(--fill) var(--progress), var(--track) var(--progress));
+        --knob: 0 0 0 1.5px var(--trail), 0 1px 4px color-mix(in srgb, var(--ink) 20%, transparent);
         margin: 0;
-        accent-color: var(--ink);
-        width: 100%;
-        height: 19px;
+        flex: 1;
+        min-width: 0;
+        height: 30px;
         appearance: none;
         background: transparent;
+        accent-color: var(--trail);
       }
-      .ri-field input::-webkit-slider-runnable-track {
+      #ri-gap::-webkit-slider-runnable-track {
         height: 3px;
         border-radius: 2px;
-        background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+        background: var(--bar);
       }
-      .ri-field input::-webkit-slider-thumb {
+      #ri-gap::-moz-range-track {
+        height: 3px;
+        border-radius: 2px;
+        background: var(--bar);
+      }
+      #ri-gap::-webkit-slider-thumb {
         appearance: none;
-        width: 19px;
-        height: 19px;
+        width: 11px;
+        height: 11px;
         border-radius: 50%;
-        background: var(--ink);
-        margin-top: -8px;
+        background: var(--paper);
+        margin-top: -4px;
+        box-shadow: var(--knob);
       }
-      .ri-magnify {
-        margin-left: auto;
-        gap: 0;
-      }
-      .ri-magnify button {
-        width: 31px;
-        height: 31px;
-        padding: 0;
-      }
-      .ri-magnify output {
-        width: 4.25em;
-        text-align: center;
+      #ri-gap::-moz-range-thumb {
+        width: 11px;
+        height: 11px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--paper);
+        box-shadow: var(--knob);
       }
       #ri-outline {
         position: relative;
@@ -300,9 +339,7 @@
         gap: 3px;
       }
       .ri-row button {
-        border: none;
         padding: 5px 7px;
-        border-radius: 8px;
         overflow: hidden;
         text-overflow: ellipsis;
       }
@@ -394,55 +431,87 @@
         .ri-right {
           grid-row: 1;
         }
+        #ri-clear span {
+          display: none;
+        }
       }
-      @container (max-width:485px) or (691px <= width <= 915px) {
+      @container (max-width:399px) or (691px <= width <= 715px) {
+        .ri-tools {
+          flex-wrap: wrap;
+          row-gap: 0;
+        }
         .ri-field {
           order: 3;
           flex-basis: 100%;
+          padding: 0;
+        }
+        .ri-field::before {
+          display: none;
+        }
+        #ri-reset {
+          margin-left: auto;
         }
       }
       @media (pointer: coarse) {
         .ri-row,
         .ri-row button,
-        .ri-tools button,
-        .ri-field input,
-        .form-switch {
+        .ri-action,
+        #ri-gap {
           min-height: 44px;
         }
-        .ri-eye,
-        .ri-magnify button {
+        .ri-eye {
           width: 44px;
+        }
+        #ri-clear {
+          min-width: 44px;
         }
       }
     </style>
-    <div id="ri-detail" class="ri-detail" aria-live="polite"></div>
+    <div class="ri-header">
+      <div id="ri-detail" class="ri-detail" aria-live="polite"></div>
+      <button type="button" class="ri-action" id="ri-clear" aria-label="取消选中" title="取消选中">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+        <span>取消选中</span>
+      </button>
+    </div>
     <div class="ri-split">
       <div class="ri-left">
         <div id="ri-legend" class="viz-row text-muted"></div>
         <div id="ri-outline" role="group" aria-label="可选视图层级"></div>
       </div>
       <div class="ri-right">
-        <div class="ri-tools">
-          <div class="viz-row" id="ri-actions">
-            <label class="form-check form-switch"
-              ><input type="checkbox" class="form-check-input" id="ri-expand" checked /><span
-                class="form-check-label"
-                >分层</span
-              ></label
-            >
-            <button class="btn" type="button" id="ri-front">正视</button>
+        <div class="ri-tools" role="group" aria-label="视图工具">
+          <button class="ri-action" type="button" id="ri-expand" aria-pressed="true" title="切换分层">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4" />
+            </svg>
+            分层
+          </button>
+          <button class="ri-action" type="button" id="ri-front">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <g class="ri-square">
+                <rect x="2" y="3.5" width="16" height="13" rx="2" />
+                <path d="M2 7h16" />
+              </g>
+              <path class="ri-cube" d="M10 2l7.5 4v8L10 18l-7.5-4V6zM2.5 6l7.5 4 7.5-4M10 10v8" />
+            </svg>
+            <span>正视</span>
+          </button>
+          <div class="ri-field">
+            <label for="ri-gap">层间距</label>
+            <input type="range" id="ri-gap" min="0" max="160" step="1" value="90" />
+            <output id="ri-gap-read" for="ri-gap"></output>
           </div>
-          <label class="ri-field" for="ri-gap"
-            ><span>层间距</span><output id="ri-gap-read" class="text-small tabular-nums"></output
-            ><input type="range" id="ri-gap" class="form-range" min="0" max="160" step="1" value="90"
-          /></label>
-          <div class="ri-magnify" role="group" aria-label="视图倍率">
-            <button type="button" class="btn" id="ri-minus" aria-label="缩小视图">−</button>
-            <output class="tabular-nums" id="ri-scale-read" aria-label="视图倍率"></output>
-            <button type="button" class="btn" id="ri-plus" aria-label="放大视图">＋</button>
-          </div>
+          <button class="ri-action" type="button" id="ri-reset" title="恢复初始缩放并居中">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 3v5h5M3 8a7 7 0 1 1 .8 6" />
+            </svg>
+            重置
+          </button>
         </div>
-        <span class="text-muted text-small" id="ri-hint">拖动旋转 · 双指平移 · 捏合缩放</span>
+        <span class="text-muted text-small" id="ri-hint"
+          >拖动旋转 · 双指平移 · 捏合缩放 · 点击空白取消选中</span
+        >
         <div id="ri-stack" aria-describedby="ri-hint"></div>
       </div>
     </div>
@@ -643,7 +712,8 @@
       // Reserve enough room for all node descriptions, keeping the camera fixed on selection.
       const scratch = html(root, 'div')
       scratch.style.cssText =
-        'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:100%;height:0;overflow:hidden'
+        'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;height:0;overflow:hidden'
+      scratch.style.width = el('detail').clientWidth + 'px'
       const texts = []
       for (const b of visibility.values()) {
         const p = html(scratch, 'div', 'ri-detail')
@@ -657,7 +727,9 @@
 
     function showNode() {
       const entry = visibility.get(node)
-      detail(el('detail'), entry.role || entry.name, entry.detail || '', entry.source)
+      el('clear').disabled = !entry
+      if (entry) detail(el('detail'), entry.role || entry.name, entry.detail || '', entry.source)
+      else detail(el('detail'), '视图概览', '', '点击组件查看详情')
       const trail = new Map()
       for (let b = entry; b?.frame && !b.blockedBy; b = visibility.get(b.parent)) {
         trail.set(b.id, b === entry ? 'selected' : b.id === entry.parent ? 'parent' : 'ancestor')
@@ -727,15 +799,18 @@
       camera.pitch = Math.round(clamp(camera.pitch, -90, 90))
     }
     function controls() {
-      const gap = Math.round(camera.gap),
-        pct = Math.round(lens.pct)
-      el('gap').value = gap
+      const gap = Math.round(camera.gap)
+      const slider = el('gap')
+      slider.value = gap
+      slider.style.setProperty('--progress', (gap / slider.max) * 100 + '%')
+      slider.setAttribute('aria-valuetext', fmt(gap) + ' pt')
       el('gap-read').textContent = fmt(gap) + ' pt'
-      el('scale-read').textContent = pct + '%'
-      el('minus').disabled = lens.pct <= minZoom
-      el('plus').disabled = lens.pct >= maxZoom
-      el('expand').checked = camera.gap > 0
-      el('front').textContent = !camera.yaw && !camera.pitch ? '斜视' : '正视'
+      el('expand').setAttribute('aria-pressed', String(camera.gap > 0))
+      const flat = !camera.yaw && !camera.pitch
+      el('front').toggleAttribute('data-flat', flat)
+      const caption = el('front').querySelector('span')
+      const title = flat ? '斜视' : '正视'
+      if (caption.textContent !== title) caption.textContent = title
     }
     function focusPoint() {
       const box = focusBox(lens.pivot)
@@ -757,9 +832,6 @@
     function revealDetail() {
       const box = focusBox(node)
       if (!box || !scene || visibility.get(node).blockedBy) return
-      // Only an explicit detail request changes the pivot. Start at the current pan.
-      lens.pivot = node
-      project(scene.move)
       const { W, H } = scene
       const full = viewVolume().base
       const usable = W * (visibility.get(node).focus ? 0.79 : 0.49)
@@ -768,7 +840,7 @@
         box.h <= 32 || box.w <= 32 ? 200 : 125,
         maxZoom,
       )
-      animatePose({ yaw: 0, pitch: 0 }, pct)
+      animatePose({ yaw: 0, pitch: 0 }, pct, node)
     }
     function buildScene(lineage) {
       const p = el('stack'),
@@ -947,8 +1019,13 @@
       if (tween) cancelAnimationFrame(tween)
       tween = 0
     }
-    function animatePose(target, pct = null) {
+    function animatePose(target, pct = null, pivot = lens.pivot) {
       stopTween()
+      // A new pivot must not move the image at the start of the zoom animation.
+      if (pivot !== lens.pivot) {
+        lens.pivot = pivot
+        project(scene.move)
+      }
       const start = { ...camera },
         finish = { ...camera, ...target },
         t0 = performance.now()
@@ -960,7 +1037,7 @@
         if (pct !== null)
           lens = {
             ...prev,
-            pct: prev.pct + (pct - prev.pct) * k,
+            pct: fraction === 1 ? pct : prev.pct + (pct - prev.pct) * k,
             px: prev.px * (1 - k),
             py: prev.py * (1 - k),
           }
@@ -975,9 +1052,9 @@
       }
       tween = requestAnimationFrame(step)
     }
-    el('expand').addEventListener('change', (e) => {
-      if (!e.target.checked && camera.gap > 0) lastGap = Math.round(camera.gap) || lastGap
-      animatePose({ gap: e.target.checked ? lastGap : 0 })
+    el('expand').addEventListener('click', () => {
+      if (camera.gap > 0) lastGap = Math.round(camera.gap) || lastGap
+      animatePose({ gap: camera.gap > 0 ? 0 : lastGap })
     })
     el('front').addEventListener('click', () => {
       animatePose(
@@ -994,15 +1071,15 @@
       project()
     })
     el('gap').addEventListener('change', save)
-    for (const [key, step] of [
-      ['minus', 0.8],
-      ['plus', 1.25],
-    ]) {
-      el(key).addEventListener('click', () => {
-        zoomAt(Math.round(lens.pct * step), scene.move, { x: 0, y: 0 })
-        save()
-      })
+    el('reset').addEventListener('click', () => {
+      lastTap = null
+      animatePose({}, model.zoom, model.selected)
+    })
+    function clearSelection() {
+      lastTap = null
+      if (node !== null) selectLayer(null)
     }
+    el('clear').addEventListener('click', clearSelection)
     el('outline').addEventListener('click', (e) => {
       const eye = e.target.closest('[data-eye]')
       if (eye && !eye.disabled) {
@@ -1207,6 +1284,8 @@
         } else if (last.key && visibility.has(last.key)) {
           lastTap = { key: last.key, x: e.clientX, y: e.clientY, time: now }
           selectLayer(last.key)
+        } else if (!last.key && !last.pan && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 3) {
+          clearSelection()
         } else lastTap = null
       }
     }
