@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util'
 import component from '../assets/view-tree-3d.js'
 
 const usage = `node render.mjs tree.json output.html [--lang zh|en] [--fragment] [--force]
-  --lang      初始语言，默认跟随浏览器 / Initial language (browser default)
+  --lang      初始语言，默认为中文 / Initial language (default Chinese)
   --fragment  生成嵌入片段 / Write an embeddable fragment
   --force     覆盖已有文件 / Overwrite the output file`
 async function run() {
@@ -16,15 +16,14 @@ async function run() {
       help: { type: 'boolean' },
       fragment: { type: 'boolean' },
       force: { type: 'boolean' },
-      lang: { type: 'string' },
+      lang: { type: 'string', default: 'zh' },
     },
   })
   if (values.help) {
     console.log(usage)
     return
   }
-  if (paths.length !== 2 || (values.lang !== undefined && !['zh', 'en'].includes(values.lang)))
-    throw Error(usage)
+  if (paths.length !== 2 || !['zh', 'en'].includes(values.lang)) throw Error(usage)
   const [input, output] = paths.map((s) => resolve(s))
   if (!/\.html$/i.test(output) || input === output) throw Error('Choose a separate .html output file.')
   const data = JSON.parse(await readFile(input, 'utf8'))
@@ -33,8 +32,7 @@ async function run() {
   // Keep user-supplied text out of the HTML parser and the JavaScript source.
   const safe = JSON.stringify(data).replaceAll('<', '\\u003c')
   const id = 'vt-' + randomUUID()
-  const language = values.lang ? ` lang="${values.lang}"` : ''
-  const tree = `<view-tree-3d id="${id}"${language}></view-tree-3d>
+  const tree = `<view-tree-3d id="${id}" lang="${values.lang}"></view-tree-3d>
 <script type="application/json" id="${id}-data">${safe}</script>
 <script>
 ${source}
@@ -43,7 +41,7 @@ document.getElementById("${id}").data=JSON.parse(document.getElementById("${id}-
   const html = values.fragment
     ? tree
     : `<!doctype html>
-<html${language}>
+<html lang="${values.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

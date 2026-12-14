@@ -10,7 +10,7 @@ Open [index.html](index.html) to try the [image preview example](examples/reader
 
 Click **中文 / English** in the upper right to switch languages. The controls, hints, accessibility labels and sample content update together. The camera, selection and hidden branches stay in place.
 
-The component reads its own `lang` or that of the nearest ancestor, then checks the browser's preferred languages. It recognizes `zh`, `en` and regional variants, and falls back to English. Set `inspector.lang = 'en'` or `'zh'` to switch a single instance. Read the active language from `inspector.state.lang`.
+The component opens in Chinese regardless of the page or browser language. Set `lang="en"` on the component to open it in English. Set `inspector.lang = 'en'` or `'zh'` to switch a single instance. Read the active language from `inspector.state.lang`.
 
 Each node's `name`, `role`, `detail`, `badge`, `source` and `text` accept plain strings or a pair such as `{ zh: '标题', en: 'Title' }`. Plain strings keep their original wording. A single translation works in both languages. IDs, framework names and frames stay the same.
 
@@ -19,13 +19,12 @@ Each node's `name`, `role`, `detail`, `badge`, `source` and `text` accept plain 
 | Action | Result |
 | --- | --- |
 | Click a node or layer | Show its details and outline the path to the root without moving the camera or changing fills |
-| Click empty canvas space or Clear selection | Remove highlights and keep the camera and hidden branches intact |
+| Click empty canvas space | Clear the selection and highlights while keeping the camera and hidden branches intact |
 | Click an eye | Toggle a subtree and preserve any independently hidden descendants |
 | Drag / double-click | Rotate the scene / zoom in on a view from the front |
 | Two-finger pan / pinch | Move the scene / zoom around the gesture |
 | Shift-drag or middle-drag / Ctrl-wheel | Pan / zoom with a mouse |
 | Layers, Front or Angled, Spacing | Toggle the layer stack, switch perspective or adjust spacing |
-| Reset | Restore the initial zoom and center the scene while keeping the angle, spacing, selection and visibility |
 
 ## Embed the component
 
@@ -59,7 +58,7 @@ All frames use points measured from the upper-left corner of the window. See [SK
 node skills/view-tree-3d/scripts/render.mjs tree.json view-tree.html --lang en
 ```
 
-Use `--lang en` or `--lang zh` to choose the initial language, or omit the flag for automatic selection. Use `--fragment` to generate an embeddable fragment. Both formats include the language switch.
+Exports open in Chinese by default. Use `--lang en` to open in English and `--fragment` to generate an embeddable fragment. Both formats include the language switch.
 
 ## Use with an agent
 

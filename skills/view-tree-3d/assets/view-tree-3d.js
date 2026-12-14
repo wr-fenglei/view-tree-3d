@@ -35,12 +35,7 @@
     return result
   }
   function languageOf(host) {
-    const explicit = host.closest('[lang]')?.lang
-    for (const tag of [explicit, ...(navigator.languages || []), navigator.language]) {
-      const lang = tag?.toLowerCase().split(/[-_]/)[0]
-      if (lang === 'zh' || lang === 'en') return lang
-    }
-    return 'en'
+    return /^en(?:[-_]|$)/i.test(host.lang) ? 'en' : 'zh'
   }
   function normalize(input) {
     function need(test, message) {
@@ -107,7 +102,6 @@
 
   const strings = {
     zh: {
-      clear: '取消选中',
       language: 'English',
       switchLanguage: '切换到英文',
       outline: '可选视图层级',
@@ -117,8 +111,6 @@
       front: '正视',
       angled: '斜视',
       gap: '层间距',
-      reset: '重置',
-      resetTitle: '恢复初始缩放并居中',
       hint: '拖动旋转 · 双指平移 · 捏合缩放 · 点击空白取消选中',
       legend: '声明与嵌入关系',
       overview: '视图概览',
@@ -137,7 +129,6 @@
         '拖动旋转，双击查看细节，双指平移或捏合缩放。',
     },
     en: {
-      clear: 'Clear selection',
       language: '中文',
       switchLanguage: 'Switch to Chinese',
       outline: 'View hierarchy',
@@ -147,8 +138,6 @@
       front: 'Front',
       angled: 'Angled',
       gap: 'Spacing',
-      reset: 'Reset',
-      resetTitle: 'Restore initial zoom and center the view',
       hint: 'Drag to rotate · Two-finger pan · Pinch to zoom · Click empty space to clear',
       legend: 'Source hierarchy',
       overview: 'Overview',
@@ -229,7 +218,7 @@
       }
       .ri-header {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: start;
         gap: 8px;
         margin-bottom: 9px;
@@ -310,22 +299,9 @@
       .ri-action:focus-visible svg {
         color: inherit;
       }
-      #ri-clear,
       #ri-language {
         font-size: 0.9em;
         color: var(--muted-text);
-        gap: 3px;
-      }
-      #ri-clear:disabled {
-        visibility: hidden;
-      }
-      @container (min-width:691px) {
-        #ri-clear {
-          min-width: 9.5em;
-          justify-content: flex-end;
-        }
-      }
-      #ri-language {
         min-width: 6.3em;
         gap: 5px;
       }
@@ -527,41 +503,18 @@
         .ri-right {
           grid-row: 1;
         }
-        #ri-clear span {
-          display: none;
-        }
       }
-      @container (max-width:520px) {
-        .ri-header {
-          grid-template-columns: 1fr auto;
-          row-gap: 0;
-        }
-        .ri-detail {
-          grid-area: 2 / 1 / 3 / -1;
-        }
-        #ri-clear {
-          justify-self: start;
-          padding-left: 0;
-        }
-        #ri-clear span {
-          display: inline;
-        }
-      }
-      @container (max-width:445px) or (691px <= width <= 760px) {
+      @container (max-width:375px) {
         .ri-tools {
           flex-wrap: wrap;
           row-gap: 0;
         }
         .ri-field {
-          order: 3;
           flex-basis: 100%;
           padding: 0;
         }
         .ri-field::before {
           display: none;
-        }
-        #ri-reset {
-          margin-left: auto;
         }
       }
       @media (pointer: coarse) {
@@ -574,17 +527,10 @@
         .ri-eye {
           width: 44px;
         }
-        #ri-clear {
-          min-width: 44px;
-        }
       }
     </style>
     <div class="ri-header">
       <div id="ri-detail" class="ri-detail" aria-live="polite"></div>
-      <button type="button" class="ri-action" id="ri-clear">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
-        <span></span>
-      </button>
       <button type="button" class="ri-action" id="ri-language">
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="10" cy="10" r="8" />
@@ -622,12 +568,6 @@
             <input type="range" id="ri-gap" min="0" max="160" step="1" value="90" />
             <output id="ri-gap-read" for="ri-gap"></output>
           </div>
-          <button class="ri-action" type="button" id="ri-reset">
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M3 3v5h5M3 8a7 7 0 1 1 .8 6" />
-            </svg>
-            <span></span>
-          </button>
         </div>
         <span class="text-muted text-small" id="ri-hint"></span>
         <div id="ri-stack" aria-describedby="ri-hint"></div>
@@ -681,24 +621,16 @@
       ui = strings[lang]
       for (const [key, row] of rows) visibility.set(key, localizedRow(row, lang))
       for (const panel of root.querySelectorAll('.ri-header,.ri-split')) panel.lang = lang
-      for (const [key, text] of [
-        ['clear', ui.clear],
-        ['language', ui.language],
-        ['expand', ui.layers],
-        ['reset', ui.reset],
-      ]) {
-        el(key).querySelector('span').textContent = text
-      }
-      el('language').querySelector('span').lang = lang === 'zh' ? 'en' : 'zh'
+      const languageLabel = el('language').querySelector('span')
+      languageLabel.textContent = ui.language
+      languageLabel.lang = lang === 'zh' ? 'en' : 'zh'
       el('language').title = ui.switchLanguage
       el('language').setAttribute('aria-label', ui.switchLanguage)
-      el('clear').title = ui.clear
-      el('clear').setAttribute('aria-label', ui.clear)
       el('outline').setAttribute('aria-label', ui.outline)
       root.querySelector('.ri-tools').setAttribute('aria-label', ui.tools)
       el('expand').title = ui.toggle
+      el('expand').querySelector('span').textContent = ui.layers
       root.querySelector('label[for="ri-gap"]').textContent = ui.gap
-      el('reset').title = ui.resetTitle
       el('hint').textContent = ui.hint
       if (!initial) {
         lastTap = null
@@ -888,7 +820,6 @@
 
     function showNode() {
       const entry = visibility.get(node)
-      el('clear').disabled = !entry
       if (entry) detail(el('detail'), entry.role || entry.name, entry.detail || '', entry.source)
       else detail(el('detail'), ui.overview, '', ui.inspect)
       const trail = new Map()
@@ -1225,15 +1156,6 @@
       project()
     })
     el('gap').addEventListener('change', save)
-    el('reset').addEventListener('click', () => {
-      lastTap = null
-      animatePose({}, model.zoom, model.selected)
-    })
-    function clearSelection() {
-      lastTap = null
-      if (node !== null) selectLayer(null)
-    }
-    el('clear').addEventListener('click', clearSelection)
     el('outline').addEventListener('click', (e) => {
       const eye = e.target.closest('[data-eye]')
       if (eye && !eye.disabled) {
@@ -1438,9 +1360,16 @@
         } else if (last.key && visibility.has(last.key)) {
           lastTap = { key: last.key, x: e.clientX, y: e.clientY, time: now }
           selectLayer(last.key)
-        } else if (!last.key && !last.pan && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 3) {
-          clearSelection()
-        } else lastTap = null
+        } else {
+          lastTap = null
+          if (
+            !last.key &&
+            !last.pan &&
+            node !== null &&
+            Math.hypot(e.clientX - last.x, e.clientY - last.y) < 3
+          )
+            selectLayer(null)
+        }
       }
     }
     for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'])
