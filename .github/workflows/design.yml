@@ -1,4 +1,4 @@
-name: Design checks
+name: Code and design checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: npm run check
       - run: npm ci --ignore-scripts
+      - run: npm run check
       - run: npx playwright install --with-deps webkit
       - run: npm run test:browser

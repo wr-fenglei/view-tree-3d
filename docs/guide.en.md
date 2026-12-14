@@ -74,20 +74,48 @@ In a new conversation, try “Use $view-tree-3d to visualize this Swift code, se
 
 Neighbors in the same framework stay close. A framework change adds space and a soft shadow. The example moves from AppKit to SwiftUI and back to AppKit. Spacing scales the groups together while preserving window coordinates.
 
-See the [design rules and extension guide](../DESIGN.md#english). Edit `design` in the [component](../skills/view-tree-3d/assets/view-tree-3d.js) for colors, surface roles, steps, radii, shadows and outlines. Run `npm run lint` for rule names, token paths and repair hints.
+See the [design rules and extension guide](../DESIGN.md#english). Edit [src/design.mjs](../src/design.mjs) for colors, surface roles, steps, radii, shadows and outlines. Run `npm run lint:design` for rule names, token paths and repair hints.
+
+## Development and code quality
+
+For development, use Node.js 22.x (22.13 or later) and run `npm ci` once. The component entry point is [src/index.mjs](../src/index.mjs). After editing `src/`, run `npm run build` and commit the generated [view-tree-3d.js](../skills/view-tree-3d/assets/view-tree-3d.js) with the source. Embedding and offline export still need no additional packages.
+
+Run `npm run lint` to check the code, design and distribution in sequence. Run `npm run lint:code` or `npm run lint:bundle` to check them separately. The generated Rollup bundle is exempt from source limits. The build script compares it byte for byte against a fresh build without overwriting it.
+
+The [ESLint rules](../eslint.config.mjs) apply to handwritten JS, MJS and CJS files, including examples, scripts, tests and skills. Line counts exclude blank and comment-only lines. Immediately invoked functions are checked too.
+
+| Metric | Limit |
+| --- | ---: |
+| Lines per file | 300 |
+| Lines per function | 60 |
+| Cyclomatic complexity per function | 12 |
+| Block nesting depth | 4 |
+| Function parameters | 5 |
+
+Checks also catch undefined and unused variables, unreachable code and dynamic code execution. Warnings fail the check and inline rule overrides are disabled. Update the [boundary tests](../test/code-lint.test.cjs) when changing limits.
 
 ## Tests
 
-Run design lint, model tests and offline export checks with Node.js 18+ without installing packages.
+After installing the development dependencies, run all lint checks, rule boundary tests, model tests and offline export checks.
 
 ```sh
 npm run check
 ```
 
-Interaction tests use Node.js 20+ and Playwright WebKit. GitHub Actions runs both suites on pushes and pull requests.
+Interaction tests use Playwright WebKit. GitHub Actions runs both suites on pushes and pull requests.
 
 ```sh
-npm ci
 npx playwright install webkit
 npm run test:browser
 ```
+
+### Verify user journeys and retain evidence
+
+After the setup above, use the project-local [verify-view-tree-3d](../.agents/skills/verify-view-tree-3d/SKILL.md) and its [feature map](../.agents/skills/verify-view-tree-3d/features/README.md) to inspect the actual example and exported pages.
+
+```sh
+npm run verify -- doctor
+npm run verify -- all
+```
+
+Replace `all` with `selection`, `visibility`, `camera`, `language` or `export` for a focused run. Each drive creates a unique folder under `test-results/verify-view-tree-3d/`. Its `README.md` links each action to a screenshot and accessibility snapshot. Events, file hashes and the Playwright trace survive browser cleanup. Physical trackpad gestures require a separate check.
