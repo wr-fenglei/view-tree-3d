@@ -7,7 +7,11 @@ const assert = require('node:assert/strict')
 async function run() {
   const browser = await webkit.launch()
   try {
-    const page = await browser.newPage({ viewport: { width: 1029, height: 810 }, reducedMotion: 'reduce' })
+    const page = await browser.newPage({
+      viewport: { width: 1029, height: 810 },
+      reducedMotion: 'reduce',
+      locale: 'zh-CN',
+    })
     const failures = []
     page.setDefaultTimeout(4000)
     page.on('pageerror', (e) => failures.push(e.message))
@@ -42,6 +46,23 @@ async function run() {
     assert.equal((await state()).gap, 93)
     assert.equal(await layer('img').getAttribute('data-xywh'), '216,88,240,360')
     const original = await composition()
+    const language = query('#ri-language')
+    const stackBox = await query('#ri-stack').boundingBox()
+    assert.equal((await state()).lang, 'zh')
+    assert.equal(await language.innerText(), 'English')
+    assert.equal(await tree('fit').textContent(), 'Button · 适配')
+    await language.click()
+    assert.equal((await state()).lang, 'en')
+    assert.equal(await language.innerText(), '中文')
+    assert.equal(await tree('fit').textContent(), 'Button · Fit')
+    assert.equal(await layer('close').locator('text').textContent(), 'Close')
+    assert.equal(await eye('bridge').getAttribute('title'), 'Hide ReaderMagnifyingImage and its subviews')
+    assert.match(await query('#ri-detail').innerText(), /image.size/)
+    assert.match(await query('#ri-stack svg').getAttribute('aria-label'), /Highlighted path/)
+    assert.deepEqual(await composition(), original)
+    assert.deepEqual(await query('#ri-stack').boundingBox(), stackBox)
+    await language.click()
+    assert.equal(await layer('close').locator('text').textContent(), '关闭')
     for (const id of ['bridge', 'fit', 'clip', 'notice', 'win', 'img']) {
       await tree(id).click()
       assert.deepEqual(await composition(), original)
@@ -151,6 +172,11 @@ async function run() {
     await eye('h').click()
     const zoomed = await state()
     const projected = await composition()
+    await language.click()
+    assert.deepEqual(await state(), { ...zoomed, lang: 'en' })
+    assert.deepEqual(await composition(), projected)
+    assert.equal(await eye('fit').getAttribute('title'), 'Hidden with HStack')
+    await language.click()
     await clear.click()
     await overview()
     assert.deepEqual(await state(), { ...zoomed, selected: null })
@@ -181,6 +207,8 @@ async function run() {
     assert.equal((await state()).yaw, 0)
     await page.setViewportSize({ width: 320, height: 1200 })
     await delay()
+    await language.click()
+    assert.equal((await state()).lang, 'en')
     assert(await host.evaluate((c) => c.scrollWidth <= c.clientWidth + 1))
     assert(await query('.ri-tools').evaluate((bar) => bar.scrollWidth <= bar.clientWidth + 1))
     await host.evaluate((c) => {
@@ -190,6 +218,9 @@ async function run() {
       }
     })
     await overview()
+    await host.evaluate((c) => (c.lang = 'zh-Hans'))
+    assert.equal((await state()).lang, 'zh')
+    assert.equal(await query('#ri-reset').innerText(), '重置')
     await wheel(true)
     assert((await state()).zoom > 100)
     await reset.click()
@@ -207,6 +238,26 @@ async function run() {
       await edge.evaluate((line) => getComputedStyle(line).display !== 'none' && line.getTotalLength() > 10),
     )
     assert.deepEqual(failures, [])
+    const english = await browser.newPage({ locale: 'en-GB' })
+    await english.goto(page.url())
+    const instance = english.locator('view-tree-3d')
+    assert.equal(await instance.evaluate((c) => c.state.lang), 'en')
+    await instance.evaluate((c) => {
+      c.data = {
+        root: {
+          id: 'one',
+          name: { zh: '标题', en: 'Title' },
+          role: { zh: '共用' },
+          framework: 'SwiftUI',
+          frame: [0, 0, 500, 300],
+        },
+      }
+    })
+    assert.equal(await instance.locator('[data-tree=one]').innerText(), 'Title')
+    assert.match(await instance.locator('#ri-detail').innerText(), /共用/)
+    await instance.locator('#ri-language').click()
+    assert.equal(await instance.locator('[data-tree=one]').innerText(), '标题')
+    await english.close()
     console.log('Offline WebKit interaction tests passed.')
   } finally {
     await browser.close()

@@ -1,8 +1,18 @@
 # View Tree 3D
 
+**简体中文** · [English](README.en.md)
+
 一个可直接嵌入网页的 AppKit 与 SwiftUI 三维源码树组件。左侧显示声明和嵌入关系，右侧按窗口坐标绘制分层视图。原生 Web Component，运行时无需构建、外部库或网络。
 
 直接打开 [index.html](index.html) 即可查看 [图片预览窗口示例](examples/reader.js)。示例默认选中 NSImageView，层间距为 93 pt，缩放为 73%。示例展示固定状态下的源码关系，布局数据由调用方提供。组件不会连接运行中的 macOS 应用。
+
+## 中英文切换
+
+单击右上角的 **English / 中文** 切换语言。界面、提示、无障碍标签和示例内容会同步更新，保留选择、隐藏的子树和相机位置。
+
+组件优先使用自身或最近祖先的 `lang`，再匹配浏览器偏好语言。支持 `zh`、`en` 及其地区变体，未匹配时使用英文。设置 `inspector.lang = 'zh'` 或 `'en'` 可以控制单个实例。`inspector.state.lang` 返回当前语言。
+
+节点的 `name`、`role`、`detail`、`badge`、`source`、`text` 可以是字符串，也可以是 `{ zh: '标题', en: 'Title' }`。组件原样显示普通字符串。只提供一种译文时，两种语言共用该译文。ID、框架名和布局坐标共用同一份数据。
 
 ## 操作
 
@@ -34,7 +44,9 @@
       kind: 'paper', frame: [0, 0, 480, 300],
       children: [{
         id: 'title', name: 'Text', framework: 'SwiftUI', kind: 'label',
-        frame: [16, 16, 100, 22], text: '预览标题', detail: '左侧和顶部各留 16 pt。'
+        frame: [16, 16, 100, 22],
+        text: { zh: '预览标题', en: 'Preview' },
+        detail: { zh: '左侧和顶部各留 16 pt。', en: 'The top and left insets are 16 pt.' }
       }]
     }
   }
@@ -44,8 +56,10 @@
 所有 frame 都以窗口左上角为原点，单位为 pt。完整的数据约定和可直接运行的 JSON 见 [SKILL.md](skills/view-tree-3d/SKILL.md)。已有 JSON 时，可用 Node.js 18+ 导出单个离线页面。
 
 ```sh
-node skills/view-tree-3d/scripts/render.mjs tree.json view-tree.html
+node skills/view-tree-3d/scripts/render.mjs tree.json view-tree.html --lang zh
 ```
+
+`--lang zh` 和 `--lang en` 指定打开页面时的语言，省略时自动匹配。两种导出方式都保留切换按钮。传入 `--fragment` 可以生成内嵌片段。
 
 ## 给 Agent 使用
 

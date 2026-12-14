@@ -38,6 +38,14 @@ test('explicit null opens the overview while an omitted selection keeps the defa
   assert.equal(normalize({ root, selected: null }).selected, null)
   assert.equal(normalize({ root }).selected, root.id)
 })
+test('localized fields accept shared strings, translation pairs and a single fallback', () => {
+  const title = { ...child, name: { zh: '标题', en: 'Title' }, text: { zh: '欢迎' }, detail: 'Shared' }
+  const model = normalize({ root: { ...root, children: [title] } })
+  assert.deepEqual(model.rows.get('title').name, title.name)
+  for (const name of [{}, { fr: 'Titre' }, { zh: '标题', en: 0 }, { en: '   ' }, []]) {
+    assert.throws(() => normalize({ root: { ...root, name } }), /Invalid name/)
+  }
+})
 test('invalid frames, references and network images fail before rendering', () => {
   for (const change of [
     { id: 'host' },
@@ -80,4 +88,11 @@ test('offline renderer escapes embedded data and protects an existing output', (
   assert.equal(render().status, 1)
   assert.equal(render('--force', '--fragment').status, 0)
   assert.match(fs.readFileSync(out, 'utf8'), /^<view-tree-3d /)
+  assert.equal(render('--force', '--lang', 'en').status, 0)
+  assert.match(fs.readFileSync(out, 'utf8'), /<view-tree-3d [^>]*lang="en">/)
+  assert.equal(render('--fragment', '--lang=zh', '--force').status, 0)
+  const fragment = fs.readFileSync(out, 'utf8')
+  assert.match(fragment, /^<view-tree-3d [^>]*lang="zh">/)
+  assert.equal(render('--lang', 'bogus', '--force').status, 1)
+  assert.equal(fs.readFileSync(out, 'utf8'), fragment)
 })

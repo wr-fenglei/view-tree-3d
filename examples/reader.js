@@ -11,10 +11,13 @@ document.querySelector('view-tree-3d').data = {
     framework: 'AppKit',
     kind: 'window',
     frame: [0, 0, 672, 464],
-    role: '本轮画面',
+    role: { zh: '本轮画面', en: 'Preview' },
     source: 'L30–37',
-    detail: 'ReaderImagePreviewController.show() 创建或复用窗口，每次都安装新宿主，再置为键盘输入窗口。',
-    text: '本轮画面',
+    detail: {
+      zh: 'ReaderImagePreviewController.show() 创建或复用窗口，每次都安装新宿主，再置为键盘输入窗口。',
+      en: 'show() creates or reuses the window, installs a fresh host, then makes the window key.',
+    },
+    text: { zh: '本轮画面', en: 'Preview' },
     children: [
       {
         id: 'host',
@@ -22,10 +25,13 @@ document.querySelector('view-tree-3d').data = {
         framework: 'AppKit',
         kind: 'paper',
         frame: [0, 32, 672, 432],
-        role: '窗口的 contentView',
+        role: { zh: '窗口的 contentView', en: 'Window contentView' },
         source: 'L34',
-        detail: '它是 NSView，承载 SwiftUI 根视图，协调尺寸协商和事件投递。',
-        badge: 'SwiftUI 宿主',
+        detail: {
+          zh: '它是 NSView，承载 SwiftUI 根视图，协调尺寸协商和事件投递。',
+          en: 'This NSView hosts the SwiftUI root and coordinates sizing and event delivery.',
+        },
+        badge: { zh: 'SwiftUI 宿主', en: 'SwiftUI host' },
         radius: 8,
         children: [
           {
@@ -36,7 +42,10 @@ document.querySelector('view-tree-3d').data = {
             frame: [0, 32, 672, 432],
             role: 'rootView',
             source: 'L41–65',
-            detail: '持有快照、关闭闭包与 @State fitRevision。body 由 VStack、背景和样式组成。',
+            detail: {
+              zh: '持有快照、关闭闭包与 @State fitRevision。body 由 VStack、背景和样式组成。',
+              en: 'Holds the snapshot, close action and fitRevision. Its body styles a VStack and its background.',
+            },
             radius: 8,
             children: [
               {
@@ -45,9 +54,12 @@ document.querySelector('view-tree-3d').data = {
                 framework: 'SwiftUI',
                 kind: 'panel',
                 frame: [16, 48, 640, 400],
-                role: '纵向布局',
+                role: { zh: '纵向布局', en: 'Vertical stack' },
                 source: 'L46–64',
-                detail: '四周留 16 pt，子项间隔 12 pt。父级提议尺寸，子级回报所需尺寸，父级摆放。',
+                detail: {
+                  zh: '四周留 16 pt，子项间隔 12 pt。父级提议尺寸，子级回报所需尺寸，父级摆放。',
+                  en: 'The stack proposes sizes and places its children with 16 pt of padding and 12 pt of spacing.',
+                },
                 children: [
                   {
                     id: 'h',
@@ -55,21 +67,27 @@ document.querySelector('view-tree-3d').data = {
                     framework: 'SwiftUI',
                     kind: 'panel',
                     frame: [16, 48, 640, 28],
-                    role: '工具栏',
+                    role: { zh: '工具栏', en: 'Toolbar' },
                     source: 'L47–55',
-                    detail: '依次排入名称、弹性空白、手势提示和两个按钮，间隔 12 pt。',
+                    detail: {
+                      zh: '依次排入名称、弹性空白、手势提示和两个按钮，间隔 12 pt。',
+                      en: 'The name, spacer, gesture hint and two buttons are spaced 12 pt apart.',
+                    },
                     focus: [474, 48, 182, 28],
                     children: [
                       {
                         id: 'name',
-                        name: 'Text · 名称',
+                        name: { zh: 'Text · 名称', en: 'Text · Name' },
                         framework: 'SwiftUI',
                         kind: 'label',
                         frame: [16, 54.5, 48, 15],
                         role: 'snapshot.name',
                         source: 'L48–49',
-                        detail: '名称限一行，空间不足时从中间截断。',
-                        text: '示例图片',
+                        detail: {
+                          zh: '名称限一行，空间不足时从中间截断。',
+                          en: 'The name fits on a single line and truncates in the middle when space runs out.',
+                        },
+                        text: { zh: '示例图片', en: 'Sample' },
                       },
                       {
                         id: 'spacer',
@@ -79,40 +97,52 @@ document.querySelector('view-tree-3d').data = {
                         frame: [76, 48, 386, 28],
                         role: 'minLength 8',
                         source: 'L50',
-                        detail: '吸收水平方向的剩余空间，把后面的提示和按钮推向右侧。',
+                        detail: {
+                          zh: '吸收水平方向的剩余空间，把后面的提示和按钮推向右侧。',
+                          en: 'Fills the available width and pushes the hint and buttons to the right.',
+                        },
                       },
                       {
                         id: 'tip',
-                        name: 'Text · 操作提示',
+                        name: { zh: 'Text · 操作提示', en: 'Text · Gesture hint' },
                         framework: 'SwiftUI',
                         kind: 'label',
                         frame: [474, 54.5, 48, 15],
                         role: 'fitMode',
                         source: 'L51–52',
-                        detail: '这段手势提示文字本身没有注册手势。',
-                        text: '双指缩放',
+                        detail: {
+                          zh: '这段手势提示文字本身没有注册手势。',
+                          en: 'The hint describes the gesture. The text itself has no gesture handler.',
+                        },
+                        text: { zh: '双指缩放', en: 'Pinch' },
                       },
                       {
                         id: 'fit',
-                        name: 'Button · 适配',
+                        name: { zh: 'Button · 适配', en: 'Button · Fit' },
                         framework: 'SwiftUI',
                         kind: 'button',
                         frame: [534, 48, 68, 28],
                         role: 'fitRevision += 1',
                         source: 'L53',
-                        detail: '点击后重新应用当前图片的适配模式。',
-                        text: '适配窗口',
+                        detail: {
+                          zh: '点击后重新应用当前图片的适配模式。',
+                          en: 'Reapplies the current fit mode to the image.',
+                        },
+                        text: { zh: '适配窗口', en: 'Fit window' },
                       },
                       {
                         id: 'close',
-                        name: 'Button · 关闭',
+                        name: { zh: 'Button · 关闭', en: 'Button · Close' },
                         framework: 'SwiftUI',
                         kind: 'button',
                         frame: [614, 48, 42, 28],
                         role: 'Esc',
                         source: 'L54, 34',
-                        detail: '按钮和取消快捷键共用 close 闭包，经弱引用调用 panel?.close()。',
-                        text: '关闭',
+                        detail: {
+                          zh: '按钮和取消快捷键共用 close 闭包，经弱引用调用 panel?.close()。',
+                          en: 'The button and Escape key share a close action that calls panel?.close() via a weak reference.',
+                        },
+                        text: { zh: '关闭', en: 'Close' },
                       },
                     ],
                   },
@@ -122,19 +152,25 @@ document.querySelector('view-tree-3d').data = {
                     framework: 'SwiftUI',
                     kind: 'label',
                     frame: null,
-                    role: '条件分支',
+                    role: { zh: '条件分支', en: 'Conditional view' },
                     source: 'L56–59',
-                    detail: '示例没有通知内容，因此这行文字未创建。',
+                    detail: {
+                      zh: '示例没有通知内容，因此这行文字未创建。',
+                      en: 'The sample has no notice, so this text view is absent.',
+                    },
                   },
                   {
                     id: 'trim',
-                    name: '圆角裁剪与描边',
+                    name: { zh: '圆角裁剪与描边', en: 'Rounded clip and border' },
                     framework: 'SwiftUI',
                     kind: 'paper',
                     frame: [16, 88, 640, 360],
                     role: 'clipShape + overlay',
                     source: 'L61–62',
-                    detail: 'SwiftUI 处理 8 pt 圆角和边框。AppKit 的 NSClipView 另行控制文档的可见范围。',
+                    detail: {
+                      zh: 'SwiftUI 处理 8 pt 圆角和边框。AppKit 的 NSClipView 另行控制文档的可见范围。',
+                      en: 'SwiftUI draws the 8 pt corners and border. NSClipView controls the visible document area.',
+                    },
                     radius: 8,
                     children: [
                       {
@@ -145,8 +181,11 @@ document.querySelector('view-tree-3d').data = {
                         frame: [16, 88, 640, 360],
                         role: 'NSViewRepresentable',
                         source: 'L60–75',
-                        detail: 'makeNSView 创建滚动视图，updateNSView 在版本变化时让同一实例重新适配。',
-                        badge: '桥接',
+                        detail: {
+                          zh: 'makeNSView 创建滚动视图，updateNSView 在版本变化时让同一实例重新适配。',
+                          en: 'makeNSView creates the scroll view. When the revision changes, updateNSView refits it.',
+                        },
+                        badge: { zh: '桥接', en: 'Bridge' },
                         radius: 8,
                         children: [
                           {
@@ -157,8 +196,10 @@ document.querySelector('view-tree-3d').data = {
                             frame: [16, 88, 640, 360],
                             role: 'NSScrollView',
                             source: 'L78–120',
-                            detail:
-                              'SwiftUI 决定外框。内部先走 super.layout()，再按 followsFit 和视口变化决定是否适配。',
+                            detail: {
+                              zh: 'SwiftUI 决定外框。内部先走 super.layout()，再按 followsFit 和视口变化决定是否适配。',
+                              en: 'SwiftUI sets the frame. After super.layout(), followsFit and viewport changes determine refitting.',
+                            },
                             children: [
                               {
                                 id: 'clip',
@@ -166,9 +207,12 @@ document.querySelector('view-tree-3d').data = {
                                 framework: 'AppKit',
                                 kind: 'clip',
                                 frame: [16, 88, 640, 360],
-                                role: '滚动区的 contentView',
+                                role: { zh: '滚动区的 contentView', en: 'Scroll view contentView' },
                                 source: 'L88, 122–129',
-                                detail: '可见区域由 bounds 决定，文档小于视口时图片居中。',
+                                detail: {
+                                  zh: '可见区域由 bounds 决定，文档小于视口时图片居中。',
+                                  en: 'The bounds define the visible area. Smaller images are centered in the viewport.',
+                                },
                                 children: [
                                   {
                                     id: 'img',
@@ -178,31 +222,39 @@ document.querySelector('view-tree-3d').data = {
                                     frame: [216, 88, 240, 360],
                                     role: 'documentView',
                                     source: 'L92–95',
-                                    detail:
-                                      '图片按 image.size 建立，宽高至少 1 pt。滚动视图改变倍率，文档 frame 保持原尺寸。',
+                                    detail: {
+                                      zh: '图片按 image.size 建立，宽高至少 1 pt。滚动视图改变倍率，文档 frame 保持原尺寸。',
+                                      en: 'Uses image.size (at least 1 pt per side). Zoom preserves the document frame.',
+                                    },
                                     src: landscape(),
                                   },
                                 ],
                               },
                               {
                                 id: 'sx',
-                                name: 'NSScroller · 横向',
+                                name: { zh: 'NSScroller · 横向', en: 'NSScroller · Horizontal' },
                                 framework: 'AppKit',
                                 kind: 'spacer',
                                 frame: [16, 431, 640, 17],
-                                role: '水平滚动条',
+                                role: { zh: '水平滚动条', en: 'Horizontal scroller' },
                                 source: 'L90, 114',
-                                detail: '沿滚动区底边排列，图片没有超出可视宽度时自动隐藏。',
+                                detail: {
+                                  zh: '沿滚动区底边排列，图片没有超出可视宽度时自动隐藏。',
+                                  en: 'Runs along the bottom edge and hides when the image fits the visible width.',
+                                },
                               },
                               {
                                 id: 'sy',
-                                name: 'NSScroller · 纵向',
+                                name: { zh: 'NSScroller · 纵向', en: 'NSScroller · Vertical' },
                                 framework: 'AppKit',
                                 kind: 'spacer',
                                 frame: [639, 88, 17, 360],
-                                role: '垂直滚动条',
+                                role: { zh: '垂直滚动条', en: 'Vertical scroller' },
                                 source: 'L90, 114',
-                                detail: '沿滚动区右边排列，图片没有超出可视高度时自动隐藏。',
+                                detail: {
+                                  zh: '沿滚动区右边排列，图片没有超出可视高度时自动隐藏。',
+                                  en: 'Runs along the right edge and hides when the image fits the visible height.',
+                                },
                               },
                             ],
                           },

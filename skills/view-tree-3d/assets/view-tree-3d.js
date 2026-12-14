@@ -17,6 +17,31 @@
   const scaleBasis = 2.2,
     minZoom = 100 / scaleBasis,
     maxZoom = 1200
+  const textFields = ['name', 'role', 'source', 'detail', 'badge', 'text']
+  function isText(value, required) {
+    const valid = (s) => typeof s === 'string' && (!required || s.trim().length > 0)
+    if (valid(value)) return true
+    if (value == null) return !required
+    if (typeof value !== 'object' || Array.isArray(value)) return false
+    const entries = Object.entries(value)
+    return entries.length > 0 && entries.every(([key, s]) => (key === 'zh' || key === 'en') && valid(s))
+  }
+  function localizedRow(row, lang) {
+    const result = { ...row }
+    for (const field of textFields) {
+      const value = row[field]
+      if (value && typeof value === 'object') result[field] = value[lang] ?? value.en ?? value.zh
+    }
+    return result
+  }
+  function languageOf(host) {
+    const explicit = host.closest('[lang]')?.lang
+    for (const tag of [explicit, ...(navigator.languages || []), navigator.language]) {
+      const lang = tag?.toLowerCase().split(/[-_]/)[0]
+      if (lang === 'zh' || lang === 'en') return lang
+    }
+    return 'en'
+  }
   function normalize(input) {
     function need(test, message) {
       if (!test) throw new TypeError(message)
@@ -26,9 +51,8 @@
     const rows = new Map()
     function visit(item, parent, d) {
       need(item && typeof item === 'object', 'Each node must be an object')
-      const { id, frame, framework, name, children = [], kind = 'panel' } = item
+      const { id, frame, framework, children = [], kind = 'panel' } = item
       need(typeof id === 'string' && id.trim() && !rows.has(id), 'Expected a unique node id: ' + id)
-      need(typeof name === 'string' && name.trim(), 'Missing name: ' + id)
       need(['AppKit', 'SwiftUI'].includes(framework), 'Invalid framework: ' + id)
       need(types.includes(kind), 'Invalid kind: ' + id)
       need(
@@ -39,8 +63,8 @@
       if (!parent) need(frame[0] === 0 && frame[1] === 0, 'Root must start at [0,0]')
       if (item.focus != null) need(validBox(item.focus), 'Invalid focus: ' + id)
       if (item.radius != null) need(Number.isFinite(item.radius) && item.radius >= 0, 'Invalid radius: ' + id)
-      for (const name of ['role', 'source', 'detail', 'badge', 'text']) {
-        need(item[name] == null || typeof item[name] === 'string', 'Invalid ' + name + ': ' + id)
+      for (const field of textFields) {
+        need(isText(item[field], field === 'name'), 'Invalid ' + field + ': ' + id)
       }
       if (kind === 'image')
         need(
@@ -80,6 +104,69 @@
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { normalize }
   if (typeof customElements === 'undefined' || customElements.get(tagName)) return
+
+  const strings = {
+    zh: {
+      clear: '取消选中',
+      language: 'English',
+      switchLanguage: '切换到英文',
+      outline: '可选视图层级',
+      tools: '视图工具',
+      layers: '分层',
+      toggle: '切换分层',
+      front: '正视',
+      angled: '斜视',
+      gap: '层间距',
+      reset: '重置',
+      resetTitle: '恢复初始缩放并居中',
+      hint: '拖动旋转 · 双指平移 · 捏合缩放 · 点击空白取消选中',
+      legend: '声明与嵌入关系',
+      overview: '视图概览',
+      inspect: '点击组件查看详情',
+      selected: '已选',
+      parent: '直接父级',
+      allHidden: '所有视图均已隐藏',
+      node: (name, framework, level, hidden) =>
+        name + '，' + framework + '，第 ' + level + ' 层' + (hidden ? '，已隐藏' : ''),
+      inherited: (name) => '随 ' + name + ' 隐藏',
+      visibility: (name, hidden, branch) =>
+        (hidden ? '显示' : '隐藏') + '「' + name + '」' + (branch ? '及其子视图' : ''),
+      scene: (chain) =>
+        '窗口的三维层级。' +
+        (chain ? '高亮路径为 ' + chain + '。' : '') +
+        '拖动旋转，双击查看细节，双指平移或捏合缩放。',
+    },
+    en: {
+      clear: 'Clear selection',
+      language: '中文',
+      switchLanguage: 'Switch to Chinese',
+      outline: 'View hierarchy',
+      tools: 'View controls',
+      layers: 'Layers',
+      toggle: 'Toggle layer separation',
+      front: 'Front',
+      angled: 'Angled',
+      gap: 'Spacing',
+      reset: 'Reset',
+      resetTitle: 'Restore initial zoom and center the view',
+      hint: 'Drag to rotate · Two-finger pan · Pinch to zoom · Click empty space to clear',
+      legend: 'Source hierarchy',
+      overview: 'Overview',
+      inspect: 'Select a view to see details',
+      selected: 'Selected',
+      parent: 'Parent',
+      allHidden: 'All views are hidden',
+      node: (name, framework, level, hidden) =>
+        name + ', ' + framework + ', level ' + level + (hidden ? ', hidden' : ''),
+      inherited: (name) => 'Hidden with ' + name,
+      visibility: (name, hidden, branch) =>
+        (hidden ? 'Show ' : 'Hide ') + name + (branch ? ' and its subviews' : ''),
+      scene: (chain) =>
+        '3D view hierarchy. ' +
+        (chain ? 'Highlighted path: ' + chain + '. ' : '') +
+        'Drag to rotate, double-click for details, pan with two fingers or pinch to zoom.',
+    },
+  }
 
   const template = document.createElement('template')
   template.innerHTML = /* HTML */ `
@@ -142,19 +229,17 @@
       }
       .ri-header {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         align-items: start;
         gap: 8px;
         margin-bottom: 9px;
       }
       .ri-detail {
-        display: flex;
-        align-content: flex-start;
-        align-items: baseline;
-        flex-wrap: wrap;
-        gap: 4px 9px;
         padding-block: 4px;
         overflow-wrap: anywhere;
+      }
+      .ri-detail span:not(:empty) + span:not(:empty) {
+        margin-inline-start: 9px;
       }
       .ri-strong {
         font-weight: 500;
@@ -225,13 +310,24 @@
       .ri-action:focus-visible svg {
         color: inherit;
       }
-      #ri-clear {
+      #ri-clear,
+      #ri-language {
         font-size: 0.9em;
         color: var(--muted-text);
         gap: 3px;
       }
       #ri-clear:disabled {
         visibility: hidden;
+      }
+      @container (min-width:691px) {
+        #ri-clear {
+          min-width: 9.5em;
+          justify-content: flex-end;
+        }
+      }
+      #ri-language {
+        min-width: 6.3em;
+        gap: 5px;
       }
       #ri-expand[aria-pressed='true'] {
         color: var(--ink);
@@ -435,7 +531,23 @@
           display: none;
         }
       }
-      @container (max-width:399px) or (691px <= width <= 715px) {
+      @container (max-width:520px) {
+        .ri-header {
+          grid-template-columns: 1fr auto;
+          row-gap: 0;
+        }
+        .ri-detail {
+          grid-area: 2 / 1 / 3 / -1;
+        }
+        #ri-clear {
+          justify-self: start;
+          padding-left: 0;
+        }
+        #ri-clear span {
+          display: inline;
+        }
+      }
+      @container (max-width:445px) or (691px <= width <= 760px) {
         .ri-tools {
           flex-wrap: wrap;
           row-gap: 0;
@@ -469,23 +581,31 @@
     </style>
     <div class="ri-header">
       <div id="ri-detail" class="ri-detail" aria-live="polite"></div>
-      <button type="button" class="ri-action" id="ri-clear" aria-label="取消选中" title="取消选中">
+      <button type="button" class="ri-action" id="ri-clear">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
-        <span>取消选中</span>
+        <span></span>
+      </button>
+      <button type="button" class="ri-action" id="ri-language">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" />
+          <ellipse cx="10" cy="10" rx="3.5" ry="8" />
+          <path d="M2 10h16" />
+        </svg>
+        <span></span>
       </button>
     </div>
     <div class="ri-split">
       <div class="ri-left">
         <div id="ri-legend" class="viz-row text-muted"></div>
-        <div id="ri-outline" role="group" aria-label="可选视图层级"></div>
+        <div id="ri-outline" role="group"></div>
       </div>
       <div class="ri-right">
-        <div class="ri-tools" role="group" aria-label="视图工具">
-          <button class="ri-action" type="button" id="ri-expand" aria-pressed="true" title="切换分层">
+        <div class="ri-tools" role="group">
+          <button class="ri-action" type="button" id="ri-expand" aria-pressed="true">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4" />
             </svg>
-            分层
+            <span></span>
           </button>
           <button class="ri-action" type="button" id="ri-front">
             <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -495,23 +615,21 @@
               </g>
               <path class="ri-cube" d="M10 2l7.5 4v8L10 18l-7.5-4V6zM2.5 6l7.5 4 7.5-4M10 10v8" />
             </svg>
-            <span>正视</span>
+            <span></span>
           </button>
           <div class="ri-field">
-            <label for="ri-gap">层间距</label>
+            <label for="ri-gap"></label>
             <input type="range" id="ri-gap" min="0" max="160" step="1" value="90" />
             <output id="ri-gap-read" for="ri-gap"></output>
           </div>
-          <button class="ri-action" type="button" id="ri-reset" title="恢复初始缩放并居中">
+          <button class="ri-action" type="button" id="ri-reset">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M3 3v5h5M3 8a7 7 0 1 1 .8 6" />
             </svg>
-            重置
+            <span></span>
           </button>
         </div>
-        <span class="text-muted text-small" id="ri-hint"
-          >拖动旋转 · 双指平移 · 捏合缩放 · 点击空白取消选中</span
-        >
+        <span class="text-muted text-small" id="ri-hint"></span>
         <div id="ri-stack" aria-describedby="ri-hint"></div>
       </div>
     </div>
@@ -522,7 +640,9 @@
     root.replaceChildren(template.content.cloneNode(true))
     const el = (id) => root.getElementById('ri-' + id)
     const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
-    const { rows: visibility, windowFrame } = model
+    const { rows, windowFrame } = model
+    const visibility = new Map()
+    let lang, ui
     const hidden = new Set()
     let camera = { ...model.camera },
       lastGap = camera.gap || initialPose.gap
@@ -539,6 +659,7 @@
 
     function snapshot() {
       return {
+        lang,
         selected: node,
         hidden: [...hidden],
         zoom: lens.pct,
@@ -551,6 +672,44 @@
       clearTimeout(pendingSave)
       host.dispatchEvent(new CustomEvent('view-tree-change', { detail: snapshot(), bubbles: true }))
     }
+    // Rebuild only localized labels and faces. Camera and visibility belong to the instance.
+    function localize() {
+      const next = languageOf(host)
+      if (lang === next) return
+      const initial = !lang
+      lang = next
+      ui = strings[lang]
+      for (const [key, row] of rows) visibility.set(key, localizedRow(row, lang))
+      for (const panel of root.querySelectorAll('.ri-header,.ri-split')) panel.lang = lang
+      for (const [key, text] of [
+        ['clear', ui.clear],
+        ['language', ui.language],
+        ['expand', ui.layers],
+        ['reset', ui.reset],
+      ]) {
+        el(key).querySelector('span').textContent = text
+      }
+      el('language').querySelector('span').lang = lang === 'zh' ? 'en' : 'zh'
+      el('language').title = ui.switchLanguage
+      el('language').setAttribute('aria-label', ui.switchLanguage)
+      el('clear').title = ui.clear
+      el('clear').setAttribute('aria-label', ui.clear)
+      el('outline').setAttribute('aria-label', ui.outline)
+      root.querySelector('.ri-tools').setAttribute('aria-label', ui.tools)
+      el('expand').title = ui.toggle
+      root.querySelector('label[for="ri-gap"]').textContent = ui.gap
+      el('reset').title = ui.resetTitle
+      el('hint').textContent = ui.hint
+      if (!initial) {
+        lastTap = null
+        if (host.clientWidth) tree()
+        save()
+      }
+    }
+    el('language').addEventListener('click', () => {
+      host.lang = lang === 'zh' ? 'en' : 'zh'
+    })
+    localize()
     function html(p, tag, cls, txt) {
       const a = document.createElement(tag)
       if (cls) a.className = cls
@@ -612,9 +771,8 @@
     }
     function faceText(g, x, y, str, width) {
       const text = label(g, 0, 0, str, '', 'middle')
-      text.setAttribute('transform', scale(x, y, width / (unit() * str.length)))
-      text.setAttribute('textLength', unit() * str.length)
-      text.setAttribute('lengthAdjust', 'spacingAndGlyphs')
+      const natural = text.getComputedTextLength() || unit() * str.length
+      text.setAttribute('transform', scale(x, y, Math.min(13 / unit(), width / natural)))
     }
     function tree() {
       const list = el('outline'),
@@ -627,7 +785,7 @@
         mark(item, type)
         html(item, 'span', '', type)
       }
-      html(legend, 'span', '', '声明与嵌入关系')
+      html(legend, 'span', '', ui.legend)
       const width = list.clientWidth
       const depth = Math.max(...Array.from(visibility.values(), (n) => n.d))
       const indent = Math.min(15, Math.max(1, (width - 208) / Math.max(depth, 1)))
@@ -645,10 +803,7 @@
         b.button.type = 'button'
         b.button.dataset.tree = key
         b.button.title = name
-        b.button.setAttribute(
-          'aria-label',
-          name + '，' + framework + '，第 ' + (d + 1) + ' 层' + (b.blockedBy ? '，已隐藏' : ''),
-        )
+        b.button.setAttribute('aria-label', ui.node(name, framework, d + 1, b.blockedBy))
         b.relation = html(row, 'span', 'ri-relation')
         b.relation.hidden = true
         const dock = html(row, 'div', 'ri-eye')
@@ -660,8 +815,8 @@
           eye.dataset.eye = key
           eye.disabled = !!inherited
           eye.title = inherited
-            ? '随 ' + visibility.get(inherited).name + ' 隐藏'
-            : (b.blockedBy ? '显示' : '隐藏') + '「' + name + '」' + (b.branch ? '及其子视图' : '')
+            ? ui.inherited(visibility.get(inherited).name)
+            : ui.visibility(name, b.blockedBy, b.branch)
           eye.setAttribute('aria-label', eye.title)
           const icon = svg(eye, 'svg', { viewBox: '0 0 20 20', width: 17, height: 17, 'aria-hidden': true })
           path(
@@ -709,18 +864,24 @@
       }
       lines.append(trace)
       lines.setAttribute('height', list.offsetHeight)
-      // Reserve enough room for all node descriptions, keeping the camera fixed on selection.
+      // Reserve both translations so changing the selected node or language keeps the canvas in place.
       const scratch = html(root, 'div')
       scratch.style.cssText =
         'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;height:0;overflow:hidden'
       scratch.style.width = el('detail').clientWidth + 'px'
       const texts = []
-      for (const b of visibility.values()) {
-        const p = html(scratch, 'div', 'ri-detail')
-        detail(p, b.role || b.name, b.detail || '', b.source)
-        texts.push(p)
+      for (const locale of Object.keys(strings)) {
+        for (const row of rows.values()) {
+          const b = localizedRow(row, locale)
+          const p = html(scratch, 'div', 'ri-detail')
+          detail(p, b.role || b.name, b.detail || '', b.source)
+          texts.push(p)
+        }
       }
       el('detail').style.minHeight = Math.max(...texts.map((i) => i.offsetHeight)) + 'px'
+      scratch.style.width = el('hint').clientWidth + 'px'
+      const hints = Object.values(strings).map(({ hint }) => html(scratch, 'div', 'text-small', hint))
+      el('hint').style.minHeight = Math.max(...hints.map((h) => h.offsetHeight)) + 'px'
       scratch.remove()
       showNode()
     }
@@ -729,7 +890,7 @@
       const entry = visibility.get(node)
       el('clear').disabled = !entry
       if (entry) detail(el('detail'), entry.role || entry.name, entry.detail || '', entry.source)
-      else detail(el('detail'), '视图概览', '', '点击组件查看详情')
+      else detail(el('detail'), ui.overview, '', ui.inspect)
       const trail = new Map()
       for (let b = entry; b?.frame && !b.blockedBy; b = visibility.get(b.parent)) {
         trail.set(b.id, b === entry ? 'selected' : b.id === entry.parent ? 'parent' : 'ancestor')
@@ -740,7 +901,7 @@
         if (kind) b.row.dataset.trail = kind
         else delete b.row.dataset.trail
         if (b.edge) b.edge.style.display = kind ? '' : 'none'
-        const note = key === node ? '已选' : kind ? b.badge || (kind === 'parent' ? '直接父级' : '') : ''
+        const note = key === node ? ui.selected : kind ? b.badge || (kind === 'parent' ? ui.parent : '') : ''
         b.relation.textContent = note
         b.relation.hidden = !note
         b.relation.title = note
@@ -809,7 +970,7 @@
       const flat = !camera.yaw && !camera.pitch
       el('front').toggleAttribute('data-flat', flat)
       const caption = el('front').querySelector('span')
-      const title = flat ? '斜视' : '正视'
+      const title = flat ? ui.angled : ui.front
       if (caption.textContent !== title) caption.textContent = title
     }
     function focusPoint() {
@@ -851,14 +1012,7 @@
         .reverse()
         .map((k) => visibility.get(k).name)
         .join(' → ')
-      const out = fig(
-        p,
-        W,
-        H,
-        '窗口的三维层级。' +
-          (chain ? '高亮路径为 ' + chain + '。' : '') +
-          '拖动旋转，双击查看细节，双指平移或捏合缩放。',
-      )
+      const out = fig(p, W, H, ui.scene(chain))
       const assembly = group(out, undefined, { id: 'ri-model' })
       const planes = []
       const ref = []
@@ -906,7 +1060,7 @@
         })
         planes.push({ g, wire, shape, k, box, d: r.d, onEdge, glow, strength, selected })
       }
-      if (!planes.length) label(out, W / 2, H / 2, '所有视图均已隐藏', sec, 'middle')
+      if (!planes.length) label(out, W / 2, H / 2, ui.allHidden, sec, 'middle')
       const depth = Math.max(...ref.map((item) => item.d))
       scene = { out, assembly, W, H, planes, ref, depth, sign: null }
       controls()
@@ -1305,6 +1459,7 @@
     resize()
     return {
       snapshot,
+      localize,
       destroy() {
         observer.disconnect()
         stopTween()
@@ -1318,6 +1473,10 @@
   class ViewTree3D extends HTMLElement {
     #model
     #controller
+    static observedAttributes = ['lang']
+    attributeChangedCallback() {
+      this.#controller?.localize()
+    }
     constructor() {
       super()
       this.attachShadow({ mode: 'open' })
