@@ -72,16 +72,24 @@ ln -s "$PWD/skills/view-tree-3d" "$skills_dir/view-tree-3d"
 
 在新会话中可直接请求「用 $view-tree-3d 把这段 Swift 代码绘制成分层视图树，默认选中图片视图，并标明估算的布局」。
 
+## 三段留白设计系统
+
+组件按直接父子关系区分框架。同一框架内紧排，进入另一框架时增加留白和柔影。示例中的三段依次是 AppKit、SwiftUI 和 AppKit。层间距滑块调整基准距离，所有窗口坐标保持原值。
+
+详见[设计规则与扩展示例](DESIGN.md#中文)。在 [组件](skills/view-tree-3d/assets/view-tree-3d.js) 的 `design` 中维护颜色、材质、步长、圆角、阴影和选中轮廓。运行 `npm run lint` 会检查实际使用的设计值，违规时输出规则名、字段路径和修复提示。
+
 ## 测试
 
+Node.js 18+ 无需安装依赖即可运行设计检查、模型测试和离线导出测试。
+
 ```sh
-node --test test/model.test.cjs
+npm run check
 ```
 
-交互回归测试使用 Playwright WebKit，可按需安装测试依赖。
+交互回归测试使用 Node.js 20+ 和 Playwright WebKit。GitHub Actions 会在推送和拉取请求时运行两组检查。
 
 ```sh
-npm install --no-save --no-package-lock playwright
+npm ci
 npx playwright install webkit
-node test/browser.cjs
+npm run test:browser
 ```

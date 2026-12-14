@@ -24,6 +24,8 @@ description: 将 AppKit 和 SwiftUI 源码、布局记录或截图绘制成可�
 
 节点的 `name`、`role`、`detail`、`badge`、`source`、`text` 可使用字符串或包含 `zh` 和 `en` 的对象。双语展示时为面向用户的文字写两种译文，标识符和行号共用。普通字符串按原文显示。
 
+「三段留白」按父子框架自动分组。用真实的 `kind`、`framework` 和直接父子关系描述视图。SwiftUI 的圆角裁剪与描边可用 `SwiftUI` 的 `paper` 表示。层间距是基准值，组件会自动拉开跨框架边界。保留窗口原坐标，无需为空隙插入额外节点。
+
 ## English
 
 Use the bundled [component](assets/view-tree-3d.js) and [renderer](scripts/render.mjs). Build a tree and provide its frames. The component handles projection, selection, visibility and camera interaction.
@@ -39,6 +41,8 @@ Choose one window size and application state. Prefer measured frames. Use source
 - Use `role`, `source` and `detail` for the description above the canvas. Give hosts and bridges a short `badge` on the selected path. Use `selected` for the initial node ID or `null` for an overview. Omitting it selects the root.
 - The initial settings are `gap` (0–160 pt), `zoom` (46–1200 percent), `yaw` (−180° to 180°) and `pitch` (−90° to 90°). Defaults are 90, 100, 27 and −9. Angles and depth are illustrative.
 - The fields `name`, `role`, `detail`, `badge`, `source` and `text` accept strings or objects with `zh` and `en` keys. For bilingual output provide both translations of user-facing copy. Use shared strings for identifiers and line numbers. Plain strings appear unchanged.
+
+Framework groups are automatic. Supply the real `kind`, `framework` and parent relationships. A rounded SwiftUI clip and border can use SwiftUI `paper`. The spacing control sets a baseline and the component adds extra space at framework boundaries. Preserve window coordinates and omit artificial spacer nodes for group separation.
 
 ## tree.json
 

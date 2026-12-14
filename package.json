@@ -1,0 +1,13 @@
+{
+  "name": "view-tree-3d",
+  "private": true,
+  "scripts": {
+    "lint": "node scripts/lint-design.cjs",
+    "test": "node --test test/*.test.cjs",
+    "check": "npm run lint && npm test",
+    "test:browser": "node test/browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

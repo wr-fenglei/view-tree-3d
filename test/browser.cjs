@@ -9,6 +9,7 @@ async function run() {
   try {
     const page = await browser.newPage({
       viewport: { width: 1029, height: 810 },
+      colorScheme: 'light',
       reducedMotion: 'reduce',
       locale: 'zh-CN',
     })
@@ -31,10 +32,19 @@ async function run() {
       query('#ri-model g[data-pick]').evaluateAll((gs) =>
         gs.map((g) => [
           g.dataset.pick,
+          Number(g.dataset.z),
           g.getAttribute('transform'),
           Array.from(g.querySelectorAll('rect'), (n) => getComputedStyle(n).fill).filter((s) => s !== 'none'),
         ]),
       )
+    // Inspect the actual projected planes and computed SVG colors, independently of the design tokens.
+    const checkGroups = (snapshot) => {
+      const z = Object.fromEntries(snapshot.map(([id, depth]) => [id, depth]))
+      const internal = [z.host - z.win, z.v - z.root, z.trim - z.v, z.bridge - z.trim, z.clip - z.scroll]
+      const boundaries = [z.root - z.host, z.scroll - z.bridge]
+      assert(Math.min(...internal) > 0)
+      assert(Math.min(...boundaries) > Math.max(...internal), 'Both framework boundaries need extra space')
+    }
     const delay = () => page.waitForTimeout(90)
     assert.equal(await query('[data-tree]').count(), 18)
     assert.equal(await query('input[type=range]').count(), 1)
@@ -46,6 +56,38 @@ async function run() {
     assert.equal((await state()).gap, 93)
     assert.equal(await layer('img').getAttribute('data-xywh'), '216,88,240,360')
     const original = await composition()
+    checkGroups(original)
+    const inspectSurfaces = () => query('g[data-pick] [data-surface]').evaluateAll((rects) => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      return Object.fromEntries(
+        rects.map((rect) => {
+          ctx.clearRect(0, 0, 1, 1)
+          ctx.fillStyle = getComputedStyle(rect).fill
+          ctx.fillRect(0, 0, 1, 1)
+          return [rect.closest('g[data-pick]').dataset.pick, [...ctx.getImageData(0, 0, 1, 1).data]]
+        }),
+      )
+    })
+    for (const colorScheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      const surfaces = await inspectSurfaces()
+      for (const id of ['host', 'scroll', 'clip', 'root', 'v', 'trim', 'bridge']) {
+        const [r, g, b] = surfaces[id]
+        const appKit = ['host', 'scroll', 'clip'].includes(id)
+        assert(appKit ? r < g && g < b : r > g && g > b, id + ' has the wrong framework tint')
+        assert(colorScheme === 'light' ? Math.min(r, g, b) > 210 : Math.max(r, g, b) < 80)
+      }
+      const strokes = await query('g[data-trail] > rect.ri-face:last-child').evaluateAll((rects) =>
+        rects.map((rect) => getComputedStyle(rect).stroke),
+      )
+      assert.equal(strokes.length, 9)
+      assert.equal(new Set(strokes).size, 1, 'All selected-path outlines share the same color')
+      assert.equal(strokes[0], await query('path[data-branch=img]').evaluate((p) => getComputedStyle(p).stroke))
+    }
+    const groups = await query('g[data-pick] [filter="url(#ri-haze)"]').evaluateAll((rects) =>
+      rects.map((rect) => rect.closest('g[data-pick]').dataset.pick),
+    )
+    assert.deepEqual(groups, ['win', 'root', 'scroll'])
     const language = query('#ri-language')
     const stackBox = await query('#ri-stack').boundingBox()
     assert.equal((await state()).lang, 'zh')
@@ -63,7 +105,7 @@ async function run() {
     assert.deepEqual(await query('#ri-stack').boundingBox(), stackBox)
     await language.click()
     assert.equal(await layer('close').locator('text').textContent(), '关闭')
-    for (const id of ['bridge', 'fit', 'clip', 'notice', 'win', 'img']) {
+    for (const id of ['bridge', 'fit', 'clip', 'trim', 'notice', 'win', 'img']) {
       await tree(id).click()
       assert.deepEqual(await composition(), original)
       assert.equal((await state()).selected, id)
@@ -88,6 +130,8 @@ async function run() {
     await eye('img').click()
     await eye('bridge').click()
     assert.equal(await layer('scroll').count(), 0)
+    const subtree = new Set(['bridge', 'scroll', 'clip', 'img', 'sx', 'sy'])
+    assert.deepEqual(await composition(), original.filter(([id]) => !subtree.has(id)))
     assert(await eye('img').isDisabled())
     await eye('bridge').click()
     assert.equal(await layer('scroll').count(), 1)
@@ -97,13 +141,17 @@ async function run() {
     assert.equal(await query('g[data-pick]').count(), 0)
     await eye('win').click()
     assert.deepEqual(await composition(), original)
+    const beforeGap = await state()
     await query('#ri-gap').evaluate((e) => {
       e.value = 120
       e.dispatchEvent(new Event('input'))
     })
-    assert.equal((await state()).yaw, 33)
-    assert.equal((await state()).pitch, -7)
-    assert.equal((await state()).zoom, 73)
+    assert.deepEqual(await state(), { ...beforeGap, gap: 120 })
+    const expanded = await composition()
+    checkGroups(expanded)
+    const initialDepths = Object.fromEntries(original.map(([id, z]) => [id, z]))
+    for (const [id, z] of expanded)
+      assert(Math.abs(z - (initialDepths[id] * 120) / beforeGap.gap) < 1e-8, 'Spacing did not scale for ' + id)
     await query('#ri-front').click()
     await delay()
     assert.equal((await state()).yaw, 0)
@@ -113,6 +161,7 @@ async function run() {
     await query('#ri-expand').click()
     await delay()
     assert.equal((await state()).gap, 0)
+    assert((await composition()).every(([, z]) => z === 0))
     assert.equal(await query('#ri-expand').getAttribute('aria-pressed'), 'false')
     const box = await pad.boundingBox()
     const x = box.x + box.width / 2,

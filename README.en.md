@@ -72,16 +72,24 @@ ln -s "$PWD/skills/view-tree-3d" "$skills_dir/view-tree-3d"
 
 In a new conversation, try “Use $view-tree-3d to visualize this Swift code, select the image view and identify any estimated frames.”
 
+## Framework groups
+
+Neighbors in the same framework stay close. A framework change adds space and a soft shadow. The example moves from AppKit to SwiftUI and back to AppKit. Spacing scales the groups together while preserving window coordinates.
+
+See the [design rules and extension guide](DESIGN.md#english). Edit `design` in the [component](skills/view-tree-3d/assets/view-tree-3d.js) for colors, surface roles, steps, radii, shadows and outlines. Run `npm run lint` for rule names, token paths and repair hints.
+
 ## Tests
 
+Run design lint, model tests and offline export checks with Node.js 18+ without installing packages.
+
 ```sh
-node --test test/model.test.cjs
+npm run check
 ```
 
-The optional interaction suite runs under Playwright WebKit.
+Interaction tests use Node.js 20+ and Playwright WebKit. GitHub Actions runs both suites on pushes and pull requests.
 
 ```sh
-npm install --no-save --no-package-lock playwright
+npm ci
 npx playwright install webkit
-node test/browser.cjs
+npm run test:browser
 ```

@@ -1,18 +1,97 @@
 // Dependency-free Web Component. The offline renderer shares this validator.
 ;(() => {
   const tagName = 'view-tree-3d'
-  const types = [
-    'panel',
-    'window',
-    'paper',
-    'scroll',
-    'clip',
-    'label',
-    'button',
-    'spacer',
-    'image',
-    'outline',
-  ]
+  // 三段留白 / Framework groups. Shared by the browser, offline export and design lint.
+  // Color pairs are [light, dark]. Surface roles are independent of selection.
+  const design = {
+    ui: {
+      paper: ['#ffffff', '#191919'],
+      ink: ['#1c1e22', '#eeeef0'],
+      muted: ['#85868b', '#adadb4'],
+      trail: ['#a17cf0', '#b59bf7'],
+      titleBar: ['#ededed', '#2a2a2b'],
+      button: ['#f1f1f2', '#262627'],
+      shadow: ['#24384d', '#000000'],
+    },
+    frameworks: {
+      AppKit: {
+        marker: ['#2865d6', '#80b2ff'],
+        haze: ['#9bb8d8', '#40608a'],
+        boundary: 2.34,
+        surfaces: {
+          shell: ['#ffffff', '#191919'],
+          layout: ['#f3f8fd', '#1e2731'],
+          inset: ['#e9eff6', '#273341'],
+          content: ['#f4f8fe', '#202b38'],
+        },
+      },
+      SwiftUI: {
+        marker: ['#fa8838', '#ffac6b'],
+        haze: ['#deb696', '#885735'],
+        boundary: 2.25,
+        surfaces: {
+          shell: ['#fff2e6', '#35291f'],
+          layout: ['#fff9f4', '#2c241f'],
+          inset: ['#ffecdb', '#3c2d22'],
+          content: ['#fff6ed', '#31271e'],
+        },
+      },
+    },
+    // A null surface leaves the component's own pixels visible. Steps are relative Z units.
+    faces: {
+      window:  { surface: 'shell',   step: 0.50, radius: 13 },
+      panel:   { surface: 'layout',  step: 0.52, radius: 0 },
+      paper:   { surface: 'inset',   step: 0.52, radius: 0 },
+      scroll:  { surface: 'inset',   step: 0.50, radius: 8 },
+      clip:    { surface: 'content', step: 0.50, radius: 8 },
+      label:   { surface: null, step: 0.47, radius: 0 },
+      button:  { surface: null, step: 0.47, radius: 7 },
+      spacer:  { surface: null, step: 0.47, radius: 0 },
+      image:   { surface: null, step: 1, radius: 0 },
+      outline: { surface: null, step: 0.47, radius: 0 },
+    },
+    bridges: {
+      AppKit: { surface: 'layout', step: 0.43 },
+      SwiftUI: { surface: 'content', step: 0.47 },
+    },
+    groupInset: 0.49,
+    shadow: {
+      minSize: 32,
+      soft: { x: -3, y: 4, spread: 0, blur: 5.25, opacity: 0.045, groupOpacity: 0.10 },
+      haze: { x: -6, y: 6, spread: 2, blur: 11.5, opacity: 0.20 },
+    },
+    stroke: {
+      normal:   { width: 0.83, opacity: 0.65, edge: 1 },
+      ancestor: { width: 1.35, opacity: 0.49, edge: 1.7 },
+      parent:   { width: 1.35, opacity: 0.65, edge: 1.7 },
+      selected: { width: 1.95, opacity: 0.82, edge: 2.3 },
+      spacerOpacity: 0.26,
+      halo: [[8, 0.026], [5, 0.052], [3, 0.08]],
+    },
+  }
+
+  function layerFor(row, parent) {
+    const { kind, framework, frame, children = [] } = row
+    const groupStart = !parent || framework !== parent.framework
+    const face = design.faces[kind]
+    const compact = Math.min(frame[2], frame[3]) < design.shadow.minSize
+    const bridge = (kind === 'panel' || kind === 'paper') &&
+      children.some((child) => child?.frame && child.framework !== framework)
+    const role = bridge ? design.bridges[framework] : face
+    const surface = groupStart && kind === 'panel' ? 'shell' : role.surface
+    // Keep scroll indicators on the same plane as the viewport they describe.
+    let step = role.step
+    if (groupStart) step = design.frameworks[framework].boundary
+    else if (kind === 'panel' && !bridge && parent.layer.groupStart) step = design.groupInset
+    else if (kind === 'spacer' && parent.kind === 'scroll') step = design.faces.clip.step
+    return {
+      depth: parent ? parent.layer.depth + step : 0,
+      groupStart,
+      surface,
+      shadow: surface !== null && !compact,
+      radius: row.radius ?? face.radius,
+    }
+  }
   const initialPose = { yaw: 27, pitch: -9, gap: 90 }
   const scaleBasis = 2.2,
     minZoom = 100 / scaleBasis,
@@ -49,7 +128,7 @@
       const { id, frame, framework, children = [], kind = 'panel' } = item
       need(typeof id === 'string' && id.trim() && !rows.has(id), 'Expected a unique node id: ' + id)
       need(['AppKit', 'SwiftUI'].includes(framework), 'Invalid framework: ' + id)
-      need(types.includes(kind), 'Invalid kind: ' + id)
+      need(typeof kind === 'string' && Object.hasOwn(design.faces, kind), 'Invalid kind: ' + id)
       need(
         validBox(frame) || (parent && frame === null),
         'Invalid [x,y,width,height] or missing frame: ' + id,
@@ -77,10 +156,22 @@
         focus: item.focus?.slice(),
         branch: children.length > 0,
       }
+      row.layer = frame ? layerFor(row, parent) : null
       rows.set(id, row)
       for (const child of children) visit(child, row, d + 1)
     }
     visit(input?.root, null, 0)
+    // Normalize ONCE across the entire tree. Never re-fit branches after hiding or picking.
+    let maxLevel = 0, maxDepth = 0
+    for (const { d, layer } of rows.values()) {
+      if (!layer) continue
+      maxLevel = Math.max(maxLevel, d)
+      maxDepth = Math.max(maxDepth, layer.depth)
+    }
+    if (maxDepth) {
+      const scale = maxLevel / maxDepth
+      for (const { layer } of rows.values()) if (layer) layer.depth *= scale
+    }
     const selected = input.selected === undefined ? input.root.id : input.selected
     need(selected === null || rows.has(selected), 'Unknown selected id: ' + selected)
     const camera = { ...initialPose }
@@ -97,7 +188,7 @@
     need(Number.isFinite(zoom) && zoom >= minZoom && zoom <= maxZoom, 'Invalid zoom')
     return { rows, selected, zoom, camera, windowFrame: input.root.frame.slice() }
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { normalize }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { normalize, design }
   if (typeof customElements === 'undefined' || customElements.get(tagName)) return
 
   const strings = {
@@ -157,6 +248,7 @@
     },
   }
 
+  const theme = ([light, dark]) => 'light-dark(' + light + ', ' + dark + ')'
   const template = document.createElement('template')
   template.innerHTML = /* HTML */ `
     <style>
@@ -164,15 +256,15 @@
         display: block;
         container-type: inline-size;
         color-scheme: light dark;
-        --paper: var(--background, light-dark(#fff, #191919));
-        --ink: var(--foreground, light-dark(#1c1e22, #eeeef0));
-        --muted-text: light-dark(#85868b, #adadb4);
+        --paper: var(--background, ${theme(design.ui.paper)});
+        --ink: var(--foreground, ${theme(design.ui.ink)});
+        --muted-text: ${theme(design.ui.muted)};
         --hair: color-mix(in srgb, var(--ink) 22%, var(--paper));
         --outline: color-mix(in srgb, var(--ink) 46%, var(--paper));
         --ghost: color-mix(in srgb, var(--ink) 5%, var(--paper));
-        --kit: light-dark(#2865d6, #80b2ff);
-        --swift: light-dark(#fa8838, #ffac6b);
-        --trail: light-dark(#a47ef0, #b59bf7);
+        --kit: ${theme(design.frameworks.AppKit.marker)};
+        --swift: ${theme(design.frameworks.SwiftUI.marker)};
+        --trail: ${theme(design.ui.trail)};
         --u: var(--font-size-base, 14px);
         font:
           400 var(--u) / 1.45 -apple-system,
@@ -664,13 +756,9 @@
     const bg = 'var(--paper)',
       ink = 'var(--ink)',
       hair = 'var(--hair)',
-      edge = 'var(--outline)',
-      ghost = 'var(--ghost)',
-      kit = 'var(--kit)'
+      edge = 'var(--outline)'
     const glowColor = 'var(--trail)'
     const mix = (c, p, base = bg) => 'color-mix(in srgb,' + c + ' ' + p + '%,' + base + ')'
-    // Keep the original resting colors, including when a layer is on the selected path.
-    const layerColors = { AppKit: mix(kit, 3.5), SwiftUI: mix('var(--swift)', 3.5) }
     function fig(p, w, h, desc) {
       p.replaceChildren()
       return svg(p, 'svg', {
@@ -844,24 +932,46 @@
     function paintFace(g, wire, b, radius) {
       const f = b.frame
       const [x, y, w, h] = f
-      const { kind, text } = b
+      const { kind, text, layer } = b
+      const colors = design.frameworks[b.framework]
+      if (layer.shadow) {
+        const shade = (type, color) => {
+          const spec = design.shadow[type]
+          const s = spec.spread
+          rect(wire, x + spec.x - s, y + spec.y - s, w + 2 * s, h + 2 * s, theme(color), 'none', radius + s, {
+            opacity: layer.groupStart ? spec.groupOpacity ?? spec.opacity : spec.opacity,
+            filter: 'url(#ri-' + type + ')',
+            'pointer-events': 'none',
+          })
+        }
+        shade('soft', design.ui.shadow)
+        if (layer.groupStart) shade('haze', colors.haze)
+      }
+      if (layer.surface) {
+        // In the assembled view only real, opaque backgrounds remain.
+        const target = kind === 'window' || kind === 'paper' || kind === 'scroll' ? g : wire
+        rect(target, ...f, theme(colors.surfaces[layer.surface]), 'none', radius, {
+          'data-surface': layer.surface,
+        })
+      }
       if (kind === 'window') {
-        rect(g, ...f, bg, edge, radius, { class: 'ri-face' })
+        rect(g, ...f, 'none', edge, radius, { class: 'ri-face' })
         const bar = Math.min(32, h)
-        rect(g, x, y, w, bar, mix(ink, 8), 'none', Math.min(bar / 2, radius))
-        rect(g, x, y + bar / 2, w, bar / 2, mix(ink, 8))
+        const barFill = theme(design.ui.titleBar)
+        rect(g, x, y, w, bar, barFill, 'none', Math.min(bar / 2, radius))
+        rect(g, x, y + bar / 2, w, bar / 2, barFill)
         line(g, x, y + bar, x + w, y + bar, hair, 1.2)
         if (w > 100 && bar > 14)
           for (let i = 0; i < 3; i++) circ(g, x + 21 + i * 22, y + bar / 2, 6.5, mix(ink, 27 + 9 * i))
         if (text) faceText(g, x + w / 2, y + bar / 2, text, Math.min(w * 0.57, text.length * 13))
-      } else if (kind === 'paper' || kind === 'scroll') {
-        rect(g, ...f, kind === 'paper' ? bg : ghost, kind === 'paper' ? 'none' : hair, radius, {
+      } else if (kind === 'scroll' || (kind === 'paper' && layer.surface === 'inset')) {
+        rect(g, ...f, 'none', kind === 'scroll' ? hair : edge, radius, {
           class: 'ri-face',
-          'stroke-width': 0.8,
+          'stroke-width': kind === 'scroll' ? 0.8 : 0.9,
         })
       } else if (kind === 'label' || kind === 'button') {
         const button = kind === 'button'
-        if (button) rect(g, ...f, mix(ink, 6), hair, radius, { 'stroke-width': 1 })
+        if (button) rect(g, ...f, theme(design.ui.button), hair, radius, { 'stroke-width': 1 })
         const str = text || b.name
         faceText(
           g,
@@ -872,8 +982,6 @@
         )
       } else if (kind === 'image') {
         svg(g, 'image', { x, y, width: w, height: h, href: b.src, preserveAspectRatio: 'none' })
-      } else if (kind === 'panel' || kind === 'clip') {
-        rect(wire, ...f, kind === 'clip' ? mix(kit, 5) : layerColors[b.framework], 'none', radius)
       }
     }
 
@@ -881,7 +989,7 @@
       const b = visibility.get(key)
       if (!b?.frame) return null
       const [x, y, w, h] = b.focus || b.frame
-      return { x, y, w, h, depth: b.d }
+      return { x, y, w, h, depth: b.layer.depth }
     }
     const clamp = (x, l, r) => Math.min(r, Math.max(l, x))
     const wrapped = (angle) =>
@@ -944,13 +1052,20 @@
         .map((k) => visibility.get(k).name)
         .join(' → ')
       const out = fig(p, W, H, ui.scene(chain))
+      const defs = svg(out, 'defs')
+      for (const type of ['soft', 'haze']) {
+        const filter = svg(defs, 'filter', {
+          id: 'ri-' + type, x: '-50%', y: '-50%', width: '200%', height: '200%',
+        })
+        svg(filter, 'feGaussianBlur', { stdDeviation: design.shadow[type].blur })
+      }
       const assembly = group(out, undefined, { id: 'ri-model' })
       const planes = []
       const ref = []
       for (const [k, r] of visibility) {
         if (!r.frame) continue
         const box = r.frame
-        ref.push({ box, d: r.d })
+        ref.push({ box, d: r.layer.depth })
         if (r.blockedBy) continue
         const g = group(assembly, undefined, {
           'data-pick': k,
@@ -958,22 +1073,19 @@
           'data-xywh': r.frame.join(','),
         })
         svg(g, 'title', {}, r.name)
-        const radius = r.radius ?? { window: 13, button: 7, clip: 8, scroll: 8 }[r.kind] ?? 0
+        const { radius } = r.layer
         const kind = lineage.get(k),
           selected = kind === 'selected'
         if (kind) g.dataset.trail = kind
         // The halo sits behind the face. Only the perimeter changes with selection.
         const color = kind ? glowColor : edge
-        const strength = selected ? 0.82 : kind === 'parent' ? 0.65 : 0.49
+        const stroke = design.stroke[kind || 'normal']
+        const strength = stroke.opacity
         const glow = kind
           ? group(g, undefined, { 'pointer-events': 'none', 'aria-hidden': 'true', 'data-glow': k })
           : null
         if (glow) {
-          for (const [width, alpha] of [
-            [8, 0.026],
-            [5, 0.052],
-            [3, 0.08],
-          ]) {
+          for (const [width, alpha] of design.stroke.halo) {
             rect(glow, ...box, 'none', glowColor, radius, {
               'vector-effect': 'non-scaling-stroke',
               'stroke-width': width,
@@ -983,13 +1095,12 @@
         }
         const wire = group(g)
         paintFace(g, wire, r, radius)
-        const weight = selected ? 1.95 : kind ? 1.35 : 0.83
-        const shape = rect(g, ...box, 'none', color, radius, { class: 'ri-face', 'stroke-width': weight })
-        const onEdge = line(assembly, 0, 0, 0, 0, color, selected ? 2.3 : kind ? 1.7 : 1, {
+        const shape = rect(g, ...box, 'none', color, radius, { class: 'ri-face', 'stroke-width': stroke.width })
+        const onEdge = line(assembly, 0, 0, 0, 0, color, stroke.edge, {
           'data-pick': k,
           'stroke-opacity': kind ? strength : 1,
         })
-        planes.push({ g, wire, shape, k, box, d: r.d, onEdge, glow, strength, selected })
+        planes.push({ g, wire, shape, k, box, d: r.layer.depth, onEdge, glow, strength, selected })
       }
       if (!planes.length) label(out, W / 2, H / 2, ui.allHidden, sec, 'middle')
       const depth = Math.max(...ref.map((item) => item.d))
@@ -1081,7 +1192,8 @@
         wire.setAttribute('opacity', separation)
         const light = (selected ? 1 : separation) * strength
         if (glow) glow.setAttribute('opacity', light)
-        shape.setAttribute('stroke-opacity', glow ? light : separation * (spacer ? 0.26 : 0.65))
+        const idleOpacity = spacer ? design.stroke.spacerOpacity : strength
+        shape.setAttribute('stroke-opacity', glow ? light : separation * idleOpacity)
         shape.setAttribute('pointer-events', spacer && separation === 0 ? 'none' : 'all')
         g.style.pointerEvents = separation === 0 && spacer ? 'none' : ''
         g.style.display = axisHead ? 'none' : ''
