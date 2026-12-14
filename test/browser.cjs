@@ -4,6 +4,33 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const assert = require('node:assert/strict')
 
+async function checkHiddenLanguage({ host, state, tree, eye, layer }) {
+  await eye('sx').click()
+  const before = await state()
+  for (const [lang, name, text] of [['en', 'Button · Fit', 'Close'], ['zh', 'Button · 适配', '关闭']]) {
+    await host.evaluate(async (el, next) => {
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+      el.style.display = 'none'
+      el.lang = next
+      if (next === 'en') {
+        await frame()
+        await frame()
+      }
+      el.style.display = ''
+    }, lang)
+    await tree('fit').filter({ hasText: name }).waitFor()
+    assert.deepEqual(await state(), { ...before, lang })
+    assert.equal(await tree('fit').textContent(), name)
+    assert.equal(await layer('close').locator('text').textContent(), text)
+    assert.equal(await layer('sx').count(), 0)
+    await tree('fit').click()
+    assert.equal(await tree('fit').getAttribute('aria-current'), 'true')
+    await layer('img').locator('rect.ri-face').click()
+    assert.equal((await state()).selected, 'img')
+  }
+  await eye('sx').click()
+}
+
 async function run() {
   const browser = await webkit.launch()
   try {
@@ -105,6 +132,7 @@ async function run() {
     assert.deepEqual(await query('#ri-stack').boundingBox(), stackBox)
     await language.click()
     assert.equal(await layer('close').locator('text').textContent(), '关闭')
+    await checkHiddenLanguage({ host, state, tree, eye, layer })
     for (const id of ['bridge', 'fit', 'clip', 'trim', 'notice', 'win', 'img']) {
       await tree(id).click()
       assert.deepEqual(await composition(), original)
