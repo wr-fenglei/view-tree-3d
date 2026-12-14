@@ -75,6 +75,23 @@ test('invalid frames, references and network images fail before rendering', () =
     /nil branch/,
   )
 })
+test('embedded images reject invalid base64 lengths and padding before rendering', () => {
+  const image = src => ({ root: { ...root, kind: 'image', src } })
+  for (const src of [
+    'data:image/png;base64,A',
+    'data:image/svg+xml;base64,AAAA====',
+    'data:image/webp;base64,AA=',
+    'data:image/jpeg;base64,AAA==',
+  ]) {
+    assert.throws(() => normalize(image(src)), /embedded base64 image: host/, src)
+  }
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+  for (const suffix of ['', ' ', '  ']) {
+    const data = 'data:image/svg+xml;base64,' + btoa(svg + suffix)
+    normalize(image(data))
+    normalize(image(data.replace(/=+$/, '')))
+  }
+})
 test('offline renderer escapes embedded data and protects an existing output', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vt3d-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -104,5 +121,10 @@ test('offline renderer escapes embedded data and protects an existing output', (
   const fragment = fs.readFileSync(out, 'utf8')
   assert.match(fragment, /^<view-tree-3d [^>]*lang="zh">/)
   assert.equal(render('--lang', 'bogus', '--force').status, 1)
+  const invalid = { ...root, kind: 'image', src: 'data:image/svg+xml;base64,AAAA====' }
+  fs.writeFileSync(file, JSON.stringify({ root: invalid }))
+  const rejected = render('--force')
+  assert.equal(rejected.status, 1)
+  assert.match(rejected.stderr, /embedded base64 image: host/)
   assert.equal(fs.readFileSync(out, 'utf8'), fragment)
 })

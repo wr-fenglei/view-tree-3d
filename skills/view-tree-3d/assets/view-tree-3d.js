@@ -113,6 +113,14 @@
     }
     return result
   }
+  function isEmbeddedImage(src) {
+    if (typeof src !== 'string') return false
+    const match = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,([\da-z+/]+)(={0,2})$/i.exec(src)
+    if (!match) return false
+    const [, data, padding] = match
+    return padding ? (data.length + padding.length) % 4 === 0 : data.length % 4 !== 1
+  }
+
   function languageOf(host) {
     return /^en(?:[-_]|$)/i.test(host.lang) ? 'en' : 'zh'
   }
@@ -140,12 +148,7 @@
       for (const field of textFields) {
         need(isText(item[field], field === 'name'), 'Invalid ' + field + ': ' + id)
       }
-      if (kind === 'image')
-        need(
-          typeof item.src === 'string' &&
-            /^data:image\/(png|jpeg|webp|svg\+xml);base64,[\da-z+/]+=*$/i.test(item.src),
-          'Image needs an embedded base64 image: ' + id,
-        )
+      if (kind === 'image') need(isEmbeddedImage(item.src), 'Image needs an embedded base64 image: ' + id)
       need(Array.isArray(children), 'Expected children array: ' + id)
       const row = {
         ...item,
