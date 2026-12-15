@@ -49,7 +49,7 @@ document.getElementById("${id}").data=JSON.parse(document.getElementById("${id}-
 <title>View Tree 3D</title>
 <style>
 :root{color-scheme:light dark}
-body{margin:0 auto;max-width:1200px;padding:clamp(12px,2.5vw,28px);background:light-dark(#fff,#191919)}
+body{margin:0 auto;max-width:1200px;padding:clamp(12px,2.5vw,28px);background:light-dark(#fff,#14151c)}
 </style>
 </head>
 <body>

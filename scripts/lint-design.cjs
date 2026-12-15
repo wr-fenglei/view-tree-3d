@@ -44,10 +44,11 @@ function checkTrail(check, colors) {
   if (!trail) return
   const [[r, g, b], [red, green, blue]] = trail
   check(b > r && r > g && b - g >= 40, 'trail/violet', 'ui.trail.light', 'Use violet for light selection.')
-  check(red > green && green - blue >= 55, 'trail/gold', 'ui.trail.dark', 'Use warm gold for dark selection.')
+  check(blue >= red && red > green && red - green >= 55, 'trail/orchid', 'ui.trail.dark',
+    'Use luminous orchid violet for dark selection.')
   const paper = colors.get('paper')?.[1]
   if (paper) check(contrast(trail[1], paper) >= 7, 'trail/contrast', 'ui.trail.dark',
-    'Keep the night outline distinct from its keyline and sidebar background.')
+    'Keep the night outline distinct from the background.')
 }
 
 function checkUI({ check, pair }, ui) {
@@ -108,11 +109,11 @@ function quiet(fw, rgb, i, role) {
   const level = luminance(rgb)
   if (i === 0) {
     const neutral = fw === 'AppKit' && role === 'shell' && range === 0
-    return (neutral || between(range, 6, 36)) && level >= 0.82
+    return (neutral || between(range, 6, 48)) && level >= 0.82
   }
   const jade = fw === 'SwiftUI' && ['inset', 'content'].includes(role)
   const limit = fw === 'AppKit' ? 0.11 : 0.18
-  return between(range, 20, 84) && between(level, 0.015, jade ? 0.50 : limit)
+  return between(range, 20, 116) && between(level, 0.015, jade ? 0.58 : limit)
 }
 
 function checkFramework({ check, fields, pair }, fw, spec, { roles, maxStep, readable }) {

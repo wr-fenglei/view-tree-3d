@@ -84,28 +84,24 @@ async function checkThemes({ page, query, tree, layer }) {
     const surfaces = await inspectSurfaces()
     const dark = colorScheme === 'dark'
     assert.deepEqual(surfaces, dark ? {
-      win: '#22304d', host: '#35476a', scroll: '#3a5983', clip: '#2c3a55',
-      root: '#307976', v: '#23494d', h: '#23494d', trim: '#59a999', bridge: '#8bc5b4',
+      win: '#22234c', host: '#353673', scroll: '#454799', clip: '#2d2e61',
+      root: '#267385', v: '#1b4857', h: '#1b4857', trim: '#46a6b8', bridge: '#7fd0db',
     } : {
-      win: '#ffffff', host: '#f3f8fd', scroll: '#e9eff6', clip: '#f4f8fe',
-      root: '#fff2e6', v: '#fff9f4', h: '#fff9f4', trim: '#ffecdb', bridge: '#fff6ed',
+      win: '#ffffff', host: '#f1f7ff', scroll: '#e2edfb', clip: '#f6faff',
+      root: '#ffefe3', v: '#fffaf5', h: '#fffaf5', trim: '#ffe6d4', bridge: '#fff5ec',
     })
     const strokes = await query('g[data-trail] > rect.ri-face:last-child').evaluateAll((rects) =>
       rects.map((rect) => getComputedStyle(rect).stroke),
     )
     assert.equal(strokes.length, 9)
-    assert.equal(strokes[0], dark ? 'rgb(255, 219, 120)' : 'rgb(161, 124, 240)')
+    assert.equal(strokes[0], dark ? 'rgb(242, 158, 255)' : 'rgb(149, 110, 245)')
     assert.equal(new Set(strokes).size, 1, 'All selected-path outlines share the same color')
     assert.equal(strokes[0], await query('path[data-branch=img]').evaluate((p) => getComputedStyle(p).stroke))
     await tree('bridge').click()
-    const backing = await layer('bridge').locator('.ri-keyline').evaluate((line) => [
-      getComputedStyle(line).stroke, getComputedStyle(line).fill, getComputedStyle(line).pointerEvents,
-      getComputedStyle(line.nextElementSibling).stroke,
-      line.getAttribute('stroke-opacity') === line.nextElementSibling.getAttribute('stroke-opacity'),
-    ])
-    assert.deepEqual(backing, [dark ? 'rgb(25, 25, 25)' : 'rgba(0, 0, 0, 0)', 'none', 'none', strokes[0], true])
+    assert.equal(await query('.ri-keyline').count(), 0)
+    const labelStroke = await layer('name').locator('text.ri-label').evaluate((t) => getComputedStyle(t).stroke)
+    assert.equal(labelStroke, dark ? 'rgb(20, 21, 28)' : 'rgba(0, 0, 0, 0)')
     assert.equal(await query('g[data-pick=bridge] ~ g[data-pick=scroll]').count(), 1)
-    assert.equal(await layer('scroll').locator('.ri-keyline').count(), 0)
     assert.deepEqual(await inspectSurfaces(), surfaces)
     await tree('img').click()
   }

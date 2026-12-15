@@ -52,18 +52,12 @@ function drawPlane(assembly, row, kind, unit) {
   const glow = kind ? halo(g, row) : null;
   const wire = dom.group(g);
   faces.paintFace(g, wire, row, unit);
-  // Back the trail locally, so a bright face or image cannot wash out its outline.
-  const keyline = kind ? dom.rect(g, box, {
-    class: 'ri-keyline', stroke: 'var(--keyline)', rx: layer.radius,
-    'stroke-width': stroke.width + 1.6, 'vector-effect': 'non-scaling-stroke',
-    'pointer-events': 'none', 'aria-hidden': 'true',
-  }) : null;
   const shape = dom.rect(g, box, { stroke: color, rx: layer.radius, class: 'ri-face', 'stroke-width': stroke.width });
   const onEdge = dom.line(assembly, [0, 0, 0, 0], {
     stroke: color, 'stroke-width': stroke.edge,
     'data-pick': k, 'stroke-opacity': kind ? strength : 1,
   });
-  return { g, wire, shape, k, box, d: layer.depth, onEdge, glow, keyline, strength, selected: kind === 'selected' }
+  return { g, wire, shape, k, box, d: layer.depth, onEdge, glow, strength, selected: kind === 'selected' }
 }
 
 function buildScene(state, lineage) {

@@ -111,7 +111,6 @@ function stylePlane(plane, spacer, separation) {
   wire.setAttribute('opacity', separation)
   const light = (selected ? 1 : separation) * strength
   if (glow) glow.setAttribute('opacity', light)
-  if (plane.keyline) plane.keyline.setAttribute('stroke-opacity', light)
   const idleOpacity = spacer ? design.stroke.spacerOpacity : strength
   shape.setAttribute('stroke-opacity', glow ? light : separation * idleOpacity)
   const transparent = spacer && separation === 0
