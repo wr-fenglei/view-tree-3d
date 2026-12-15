@@ -32,7 +32,8 @@ function viewVolume({ scene, windowFrame, el }) {
   const z = (depth * Number(el('gap').max)) / 2;
   const radiusX = Math.hypot(x, z);
   const radiusY = Math.hypot(x, y, z);
-  const margin = Math.max(12, Math.round(W * 0.035));
+  // Extra horizontal space should reveal more of the scene without shrinking the planes.
+  const margin = Math.max(12, Math.round(Math.min(W, H) * 0.035));
   const base = model.scaleBasis * Math.min((W / 2 - margin) / radiusX, (H / 2 - margin) / radiusY, 1.15);
   scene.volume = { x, y, base };
   return scene.volume

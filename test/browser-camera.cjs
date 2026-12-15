@@ -121,12 +121,38 @@ async function checkZoomedScene({ eye, state, composition, language, clickBlank,
   assert.equal((await state()).yaw, 0)
 }
 
+async function checkWideLayout({ page, host, query, pad, state, transform }) {
+  const zoomed = await state()
+  async function measure(width) {
+    await page.setViewportSize({ width, height: 990 })
+    await page.waitForFunction(() => {
+      const stack = document.querySelector('view-tree-3d').shadowRoot.querySelector('#ri-stack')
+      return stack.querySelector('svg').viewBox.baseVal.width === stack.clientWidth
+    })
+    assert.deepEqual(await state(), zoomed)
+    return {
+      total: (await host.boundingBox()).width,
+      sidebar: (await query('.ri-left').boundingBox()).width,
+      canvas: (await pad.boundingBox()).width,
+      axes: (await transform('win')).split(' ').slice(0, 4),
+    }
+  }
+  const normal = await measure(1080)
+  const wide = await measure(1707)
+  assert.equal(wide.total, 1200)
+  assert(Math.abs(wide.sidebar - normal.sidebar) < 1)
+  const extra = wide.total - normal.total
+  assert(Math.abs(wide.canvas - normal.canvas - extra) < 1, 'Give the extra width to the zoomed scene')
+  assert.deepEqual(wide.axes, normal.axes, 'Widening the canvas preserves projected scale and angle')
+}
+
 async function checkCamera(app, original) {
   await checkSpacing(app, original)
   await checkPresets(app)
   await checkRotation(app)
   await checkWheel(app)
   await checkZoomedScene(app)
+  await checkWideLayout(app)
 }
 
 async function checkPinch({ host, pad, state, query, overview }) {

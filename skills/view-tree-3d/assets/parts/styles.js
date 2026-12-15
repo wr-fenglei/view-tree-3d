@@ -100,7 +100,7 @@ const styles = /* CSS */ `
   }
   .ri-split {
     display: grid;
-    grid-template-columns: minmax(303px, 40%) minmax(0, 1fr);
+    grid-template-columns: clamp(303px, 40%, 410px) minmax(0, 1fr);
     gap: 14px;
   }
   .ri-left,
